@@ -1,0 +1,21 @@
+# Whitelist: this folder also holds reverse-engineering material (APKs, captures,
+# frida, keys) that must never be committed or published.
+/*
+!/.gitignore
+!/README.md
+!/docs/
+!/core/
+!/hub/
+!/client/
+!/gradle/
+!/gradlew
+!/gradlew.bat
+!/build.gradle.kts
+!/settings.gradle.kts
+!/gradle.properties
+build/
+.gradle/
+local.properties
+.DS_Store
+*.jks
+*.keystore
