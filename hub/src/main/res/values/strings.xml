@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">famiro hub</string>
+    <string name="accessibility_description">Operates MyEntrance for paired phones.</string>
+    <string name="myentrance">MyEntrance</string>
+    <string name="accessibility">Accessibility</string>
+    <string name="ready">ready</string>
+    <string name="missing">missing</string>
+    <string name="off">off</string>
+    <string name="on">on</string>
+    <string name="open_settings">Accessibility settings</string>
+    <string name="check">Check door</string>
+    <string name="checking">checking…</string>
+</resources>
