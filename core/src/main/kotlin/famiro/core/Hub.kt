@@ -1,0 +1,59 @@
+package famiro.core
+
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.SerializationException
+
+fun interface Allowlist {
+    fun publicKey(clientId: String): ByteArray?
+}
+
+class CommandHandler(
+    private val hub: KeyPair,
+    private val homeId: String,
+    private val allowlist: Allowlist,
+    private val replay: ReplayGuard,
+    private val door: DoorController,
+    private val clock: () -> Long,
+) {
+    private val running = Mutex()
+
+    suspend fun handle(envelope: Envelope): Envelope? {
+        val clientPublic = allowlist.publicKey(envelope.client) ?: return null
+        val channel = Channel.forHub(hub, homeId, clientPublic)
+        val command = decode(channel, envelope) ?: return null
+        if (!replay.admit(envelope.client, command, clock())) return null
+
+        val outcome = if (running.tryLock()) {
+            try {
+                run(command.op)
+            } finally {
+                running.unlock()
+            }
+        } else {
+            Outcome(DoorState.UNKNOWN, ErrorCode.BUSY)
+        }
+
+        val reply = Reply(
+            seq = command.seq,
+            result = if (outcome.error == null) ResultCode.OK else ResultCode.ERROR,
+            state = outcome.state,
+            error = outcome.error,
+            ts = clock(),
+        )
+        return channel.seal(Direction.H2C, WireJson.encodeToString(Reply.serializer(), reply).toByteArray())
+    }
+
+    private fun decode(channel: Channel, envelope: Envelope): Command? = try {
+        WireJson.decodeFromString(Command.serializer(), channel.open(envelope, Direction.C2H).decodeToString())
+    } catch (e: ProtocolException) {
+        null
+    } catch (e: SerializationException) {
+        null
+    }
+
+    private suspend fun run(op: Op): Outcome = when (op) {
+        Op.STATUS -> door.status()
+        Op.LOCK -> door.ensure(DoorState.LOCKED)
+        Op.UNLOCK -> door.ensure(DoorState.UNLOCKED)
+    }
+}
