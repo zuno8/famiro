@@ -1,0 +1,91 @@
+package famiro.core
+
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class FakeScreen(
+    var state: ScreenState,
+    private val visible: Boolean = true,
+    private val syncAfterReads: Int = 0,
+    private val ignoredTaps: Int = 0,
+) : LockScreen {
+    var taps = 0
+    private var reads = 0
+
+    override suspend fun open(): Boolean = visible
+
+    override suspend fun read(): ScreenState {
+        reads++
+        return if (reads <= syncAfterReads) ScreenState.NOT_SYNCED else state
+    }
+
+    override suspend fun tapToggle(): Boolean {
+        taps++
+        if (taps <= ignoredTaps) return true
+        state = if (state == ScreenState.LOCKED) ScreenState.UNLOCKED else ScreenState.LOCKED
+        return true
+    }
+}
+
+class DoorControllerTest {
+    private fun TestScope.controller(screen: FakeScreen) = DoorController(screen, { currentTime })
+
+    @Test
+    fun statusWaitsForSync() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED, syncAfterReads = 3)
+        assertEquals(Outcome(DoorState.LOCKED), controller(screen).status())
+    }
+
+    @Test
+    fun statusReportsNotSyncedAfterTimeout() = runTest {
+        val screen = FakeScreen(ScreenState.NOT_SYNCED)
+        assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED), controller(screen).status())
+    }
+
+    @Test
+    fun missingAppIsReported() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED, visible = false)
+        assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE), controller(screen).ensure(DoorState.UNLOCKED))
+        assertEquals(0, screen.taps)
+    }
+
+    @Test
+    fun alreadyInTargetDoesNotTap() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED)
+        assertEquals(Outcome(DoorState.LOCKED), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(0, screen.taps)
+    }
+
+    @Test
+    fun unlockTapsOnce() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED)
+        assertEquals(Outcome(DoorState.UNLOCKED), controller(screen).ensure(DoorState.UNLOCKED))
+        assertEquals(1, screen.taps)
+    }
+
+    @Test
+    fun ignoredFirstTapIsRetried() = runTest {
+        val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 1)
+        assertEquals(Outcome(DoorState.LOCKED), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(2, screen.taps)
+    }
+
+    @Test
+    fun givesUpAfterThreeIgnoredTaps() = runTest {
+        val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 99)
+        assertEquals(Outcome(DoorState.UNLOCKED, ErrorCode.NOT_CONFIRMED), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(3, screen.taps)
+    }
+
+    @Test
+    fun secondActuationInsideCooldownIsRefused() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED)
+        val door = controller(screen)
+        door.ensure(DoorState.UNLOCKED)
+        assertEquals(Outcome(DoorState.UNLOCKED, ErrorCode.COOLDOWN), door.ensure(DoorState.LOCKED))
+        assertEquals(1, screen.taps)
+    }
+}
