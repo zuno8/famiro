@@ -25,7 +25,7 @@ private const val USAGE = """usage:
   famiro pair <famiro://pair?... | qr.png> <device name>
   famiro status | lock | unlock
 
-env: FAMIRO_PROJECT, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.famiro/client.json)"""
+env: FAMIRO_PROJECT, FAMIRO_DATABASE, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.famiro/client.json)"""
 
 private const val REPLY_TIMEOUT_MS = 150_000L
 private const val POLL_MS = 1_000L
@@ -33,9 +33,10 @@ private const val EXPIRY_SECONDS = 3600L
 
 fun main(args: Array<String>) {
     val project = System.getenv("FAMIRO_PROJECT") ?: fail(USAGE)
+    val database = System.getenv("FAMIRO_DATABASE") ?: fail(USAGE)
     val apiKey = System.getenv("FAMIRO_API_KEY") ?: fail(USAGE)
     val stateFile = StateFile(File(System.getenv("FAMIRO_STATE") ?: "${System.getProperty("user.home")}/.famiro/client.json"))
-    val rest = FirestoreRest(project, apiKey)
+    val rest = FirestoreRest(project, apiKey, database)
     when (args.firstOrNull()) {
         "pair" -> pair(rest, stateFile, args.getOrNull(1) ?: fail(USAGE), args.getOrNull(2) ?: fail(USAGE))
         "status" -> send(rest, stateFile, Op.STATUS)

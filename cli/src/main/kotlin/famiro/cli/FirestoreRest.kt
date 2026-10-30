@@ -22,7 +22,7 @@ class Session(val uid: String, val idToken: String, val refreshToken: String)
 
 class Doc(val name: String, val fields: Map<String, String>)
 
-class FirestoreRest(private val project: String, private val apiKey: String, private val database: String = "famiro") {
+class FirestoreRest(private val project: String, private val apiKey: String, private val database: String) {
     private val http = HttpClient.newHttpClient()
     private val base = "https://firestore.googleapis.com/v1/projects/$project/databases/$database/documents"
 
