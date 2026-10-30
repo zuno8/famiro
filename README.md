@@ -25,13 +25,14 @@ adb install -r hub/build/outputs/apk/staging/debug/hub-staging-debug.apk
 make deploy-rules ENV=staging
 ```
 
-The `staging` and `prod` flavors differ only in their Firebase project values.
+The `staging` and `prod` flavors differ only in their Firebase values: project, app, API key and
+Firestore database (`famiro` in the shared staging project, `(default)` in prod).
 
 CLI:
 
 ```sh
 ./gradlew :cli:installDist
-export FAMIRO_PROJECT=<project> FAMIRO_API_KEY=<firebase api key>
+export FAMIRO_PROJECT=<project> FAMIRO_DATABASE=<database id> FAMIRO_API_KEY=<firebase api key>
 cli/build/install/famiro/bin/famiro pair <qr.png | famiro://pair?...> "<device name>"
 cli/build/install/famiro/bin/famiro status
 ```
