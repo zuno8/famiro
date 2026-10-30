@@ -1,0 +1,100 @@
+package famiro.hub
+
+import android.content.Context
+import famiro.core.Allowlist
+import famiro.core.B64
+import famiro.core.Crypto
+import famiro.core.KeyPair
+import famiro.core.PairedClient
+import famiro.core.Pairing
+import famiro.core.SeqStore
+import org.json.JSONArray
+import org.json.JSONObject
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+class HubStore(context: Context) : SeqStore, Allowlist {
+    private val prefs = context.getSharedPreferences("famiro", Context.MODE_PRIVATE)
+
+    val keyPair: KeyPair by lazy {
+        prefs.getString(KEY_PRIVATE, null)?.let { KeyPair.fromPrivate(B64.decode(it)) }
+            ?: KeyPair.generate().also { prefs.edit().putString(KEY_PRIVATE, B64.encode(it.privateKey)).apply() }
+    }
+
+    val homeId: String by lazy {
+        prefs.getString(KEY_HOME, null)
+            ?: B64.encode(Crypto.randomBytes(Pairing.HOME_ID_BYTES)).also { prefs.edit().putString(KEY_HOME, it).apply() }
+    }
+
+    @Synchronized
+    fun clients(): List<PairedClient> {
+        val array = JSONArray(prefs.getString(KEY_CLIENTS, "[]"))
+        return (0 until array.length()).map { i ->
+            val o = array.getJSONObject(i)
+            PairedClient(o.getString("id"), B64.decode(o.getString("pub")), o.getString("name"), o.getString("uid"))
+        }
+    }
+
+    fun client(clientId: String): PairedClient? = clients().firstOrNull { it.clientId == clientId }
+
+    @Synchronized
+    fun addClient(client: PairedClient) {
+        saveClients(clients().filterNot { it.clientId == client.clientId } + client)
+    }
+
+    @Synchronized
+    fun removeClient(clientId: String) {
+        saveClients(clients().filterNot { it.clientId == clientId })
+        prefs.edit().remove(seqKey(clientId)).apply()
+    }
+
+    override fun publicKey(clientId: String): ByteArray? = client(clientId)?.publicKey
+
+    override fun last(clientId: String): Long? =
+        prefs.getLong(seqKey(clientId), -1).takeIf { it >= 0 }
+
+    override fun save(clientId: String, seq: Long) {
+        prefs.edit().putLong(seqKey(clientId), seq).commit()
+    }
+
+    fun hasAdminPassword(): Boolean = prefs.contains(KEY_ADMIN)
+
+    fun setAdminPassword(password: String) {
+        val salt = Crypto.randomBytes(16)
+        prefs.edit().putString(KEY_ADMIN, "${B64.encode(salt)}.${B64.encode(hash(password, salt))}").apply()
+    }
+
+    fun checkAdminPassword(password: String): Boolean {
+        val (salt, expected) = prefs.getString(KEY_ADMIN, null)?.split(".")?.takeIf { it.size == 2 } ?: return false
+        return Crypto.constantTimeEquals(hash(password, B64.decode(salt)), B64.decode(expected))
+    }
+
+    private fun saveClients(clients: List<PairedClient>) {
+        val array = JSONArray()
+        clients.forEach {
+            array.put(
+                JSONObject()
+                    .put("id", it.clientId)
+                    .put("pub", B64.encode(it.publicKey))
+                    .put("name", it.name)
+                    .put("uid", it.uid),
+            )
+        }
+        prefs.edit().putString(KEY_CLIENTS, array.toString()).commit()
+    }
+
+    private fun hash(password: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(password.toCharArray(), salt, PBKDF2_ROUNDS, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    }
+
+    private fun seqKey(clientId: String) = "seq.$clientId"
+
+    companion object {
+        private const val KEY_PRIVATE = "hub.private"
+        private const val KEY_HOME = "hub.home"
+        private const val KEY_CLIENTS = "clients"
+        private const val KEY_ADMIN = "admin"
+        private const val PBKDF2_ROUNDS = 120_000
+    }
+}
