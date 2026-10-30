@@ -14,6 +14,26 @@ android {
         versionName = "0.1.0"
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions += "env"
+    productFlavors {
+        create("staging") {
+            dimension = "env"
+            buildConfigField("String", "FIREBASE_PROJECT_ID", "\"sugu-staging\"")
+            buildConfigField("String", "FIREBASE_APP_ID", "\"REMOVED\"")
+            buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
+        }
+        create("prod") {
+            dimension = "env"
+            buildConfigField("String", "FIREBASE_PROJECT_ID", "\"sugu-prod\"")
+            buildConfigField("String", "FIREBASE_APP_ID", "\"1:1061678861019:android:e01439e6a74908f2f09afe\"")
+            buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -27,4 +47,9 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(libs.coroutines.android)
+    implementation(libs.coroutines.play.services)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.zxing.core)
 }
