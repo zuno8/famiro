@@ -75,7 +75,7 @@ class PairingTest {
     fun acceptedRequestBecomesAClientTheHubCanTalkTo() {
         val offer = window.open()
         val request = Pairing.request(offer, client, "phone")
-        val paired = request.toClient("uid-1")
+        val paired = request.toClient()
         assertEquals(Crypto.clientId(client.publicKey), paired.clientId)
         val ack = pairingAck(hub, homeId, paired, now)
         val reply = WireJson.decodeFromString(
@@ -88,6 +88,6 @@ class PairingTest {
     @Test
     fun malformedKeyIsRefused() {
         val request = Pairing.request(window.open(), client, "phone").copy(pub = B64.encode(ByteArray(5)))
-        assertFailsWith<ProtocolException> { request.toClient("uid-1") }
+        assertFailsWith<ProtocolException> { request.toClient() }
     }
 }

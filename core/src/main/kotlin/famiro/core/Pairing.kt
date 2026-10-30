@@ -69,10 +69,10 @@ class PairingWindow(
     }
 }
 
-class PairedClient(val clientId: String, val publicKey: ByteArray, val name: String, val uid: String)
+class PairedClient(val clientId: String, val publicKey: ByteArray, val name: String)
 
-fun PairingRequest.toClient(uid: String): PairedClient {
+fun PairingRequest.toClient(): PairedClient {
     val key = B64.decode(pub)
     if (key.size != Crypto.KEY_BYTES) throw ProtocolException("bad public key")
-    return PairedClient(Crypto.clientId(key), key, name, uid)
+    return PairedClient(Crypto.clientId(key), key, name)
 }

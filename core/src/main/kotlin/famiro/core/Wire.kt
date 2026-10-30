@@ -63,3 +63,14 @@ data class Reply(
 
 @Serializable
 data class PairingRequest(val home: String, val pub: String, val name: String, val mac: String)
+
+object Mailbox {
+    const val COLLECTION = "mailbox"
+    const val TTL_MS = 5 * 60_000L
+
+    fun pairing(homeId: String) = "${homeId}_p"
+
+    fun command(homeId: String, clientId: String) = "${homeId}_c_$clientId"
+
+    fun reply(homeId: String, clientId: String) = "${homeId}_r_$clientId"
+}
