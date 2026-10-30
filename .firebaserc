@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "staging": "sugu-staging",
+    "prod": "sugu-prod"
+  }
+}
