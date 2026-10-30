@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "famiro"
-include(":core", ":hub")
+include(":core", ":hub", ":cli")
