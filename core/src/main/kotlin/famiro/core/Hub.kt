@@ -57,3 +57,9 @@ class CommandHandler(
         Op.UNLOCK -> door.ensure(DoorState.UNLOCKED)
     }
 }
+
+fun pairingAck(hub: KeyPair, homeId: String, client: PairedClient, nowMs: Long): Envelope {
+    val reply = Reply(seq = 0, result = ResultCode.OK, state = DoorState.UNKNOWN, ts = nowMs)
+    return Channel.forHub(hub, homeId, client.publicKey)
+        .seal(Direction.H2C, WireJson.encodeToString(Reply.serializer(), reply).toByteArray())
+}

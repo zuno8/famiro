@@ -3,6 +3,7 @@ package famiro.core
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -68,5 +69,25 @@ class PairingTest {
         val request = Pairing.request(window.open(), client, "phone")
         window.open()
         assertFalse(window.check(request))
+    }
+
+    @Test
+    fun acceptedRequestBecomesAClientTheHubCanTalkTo() {
+        val offer = window.open()
+        val request = Pairing.request(offer, client, "phone")
+        val paired = request.toClient("uid-1")
+        assertEquals(Crypto.clientId(client.publicKey), paired.clientId)
+        val ack = pairingAck(hub, homeId, paired, now)
+        val reply = WireJson.decodeFromString(
+            Reply.serializer(),
+            Channel.forClient(client, homeId, offer.hubPublic).open(ack, Direction.H2C).decodeToString(),
+        )
+        assertEquals(Reply(0, ResultCode.OK, DoorState.UNKNOWN, null, now), reply)
+    }
+
+    @Test
+    fun malformedKeyIsRefused() {
+        val request = Pairing.request(window.open(), client, "phone").copy(pub = B64.encode(ByteArray(5)))
+        assertFailsWith<ProtocolException> { request.toClient("uid-1") }
     }
 }
