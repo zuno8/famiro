@@ -9,23 +9,40 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 | Module | What |
 |---|---|
 | `core/` | Kotlin/JVM: crypto, envelopes, pairing, replay guard, the door controller |
-| `hub/` | Android hub app: Accessibility driver for MyEntrance |
+| `hub/` | Android hub app: Accessibility driver for MyEntrance, Firestore relay, pairing |
+| `cli/` | Command-line client: pair from the hub's QR, then status / lock / unlock |
+| `firestore/` | Security rules for the `famiro` database, with emulator tests |
 
 ## Build
 
 Needs JDK 17+ (the one bundled with Android Studio works) and the Android SDK.
 
 ```sh
-./gradlew :core:test
-./gradlew :hub:assembleDebug
-adb install -r hub/build/outputs/apk/debug/hub-debug.apk
+make test                      # core unit tests
+make test-emulator             # Firestore rules on the emulator
+./gradlew :hub:assembleStagingDebug
+adb install -r hub/build/outputs/apk/staging/debug/hub-staging-debug.apk
+make deploy-rules ENV=staging
+```
+
+The `staging` and `prod` flavors differ only in their Firebase project values.
+
+CLI:
+
+```sh
+./gradlew :cli:installDist
+export FAMIRO_PROJECT=<project> FAMIRO_API_KEY=<firebase api key>
+cli/build/install/famiro/bin/famiro pair <qr.png | famiro://pair?...> "<device name>"
+cli/build/install/famiro/bin/famiro status
 ```
 
 ## Hub setup
 
 1. Install and register MyEntrance on the hub phone.
 2. Install the hub app, open it, turn on its Accessibility service.
-3. Developer options → Stay awake; Screen lock → None; MyEntrance battery → Unrestricted.
-4. Keep the phone on power within Bluetooth range of the door.
+3. In the hub app, tap Allow background. Developer options → Stay awake; Screen lock → None;
+   MyEntrance battery → Unrestricted.
+4. Tap Phones, set the admin password, and scan the QR from each phone to pair.
+5. Keep the phone on power within Bluetooth range of the door.
 
 famiro never redistributes MyEntrance and never talks to the lock directly.
