@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "famiro",
+      "target": "main",
       "rules": "firestore/firestore.rules",
       "indexes": "firestore/firestore.indexes.json"
     }

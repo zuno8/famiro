@@ -1,6 +1,29 @@
 {
   "projects": {
     "staging": "sugu-staging",
-    "prod": "sugu-prod"
+    "prod": "sugu-famiro-prod"
+  },
+  "targets": {
+    "sugu-staging": {
+      "firestore": {
+        "main": [
+          "famiro"
+        ]
+      }
+    },
+    "sugu-famiro-prod": {
+      "firestore": {
+        "main": [
+          "(default)"
+        ]
+      }
+    },
+    "demo-famiro": {
+      "firestore": {
+        "main": [
+          "(default)"
+        ]
+      }
+    }
   }
 }

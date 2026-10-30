@@ -11,4 +11,4 @@ test-emulator:
 	$(EMULATORS) firestore "cd firestore && bun run test"
 
 deploy-rules:
-	firebase deploy --only firestore:famiro --project $(ENV)
+	firebase deploy --only firestore:main --project $(ENV)
