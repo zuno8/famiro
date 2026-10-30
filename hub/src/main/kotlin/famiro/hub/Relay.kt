@@ -46,7 +46,6 @@ class Relay(private val db: FirebaseFirestore, private val hubUid: String, priva
     private fun expiry() = Timestamp(Date(System.currentTimeMillis() + EXPIRY_MS))
 
     companion object {
-        const val DATABASE = "famiro"
         private const val TAG = "famiro"
         private const val HOMES = "homes"
         private const val COMMANDS = "commands"

@@ -91,7 +91,7 @@ class HubRuntime(private val context: Context, door: DoorController, private val
         val app = firebaseApp()
         val auth = FirebaseAuth.getInstance(app)
         val user = auth.currentUser ?: auth.signInAnonymously().await().user ?: return
-        val relay = Relay(FirebaseFirestore.getInstance(app, Relay.DATABASE), user.uid, store.homeId)
+        val relay = Relay(FirebaseFirestore.getInstance(app, BuildConfig.FIRESTORE_DATABASE), user.uid, store.homeId)
         publishHome(relay)
         this.relay = relay
         listeners += relay.onCommands(::onCommand)

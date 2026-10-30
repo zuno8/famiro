@@ -25,12 +25,14 @@ android {
             buildConfigField("String", "FIREBASE_PROJECT_ID", "\"sugu-staging\"")
             buildConfigField("String", "FIREBASE_APP_ID", "\"REMOVED\"")
             buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
+            buildConfigField("String", "FIRESTORE_DATABASE", "\"famiro\"")
         }
         create("prod") {
             dimension = "env"
-            buildConfigField("String", "FIREBASE_PROJECT_ID", "\"sugu-prod\"")
-            buildConfigField("String", "FIREBASE_APP_ID", "\"1:1061678861019:android:e01439e6a74908f2f09afe\"")
+            buildConfigField("String", "FIREBASE_PROJECT_ID", "\"sugu-famiro-prod\"")
+            buildConfigField("String", "FIREBASE_APP_ID", "\"REMOVED\"")
             buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
+            buildConfigField("String", "FIRESTORE_DATABASE", "\"(default)\"")
         }
     }
 
