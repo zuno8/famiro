@@ -5,20 +5,13 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import famiro.core.B64
-import famiro.core.Channel
-import famiro.core.Command
-import famiro.core.Direction
-import famiro.core.Envelope
+import famiro.core.ClientSession
 import famiro.core.KeyPair
 import famiro.core.Mailbox
 import famiro.core.Op
-import famiro.core.Pairing
 import famiro.core.PairingOffer
-import famiro.core.PairingRequest
-import famiro.core.ProtocolException
 import famiro.core.Reply
 import famiro.core.ResultCode
-import famiro.core.WireJson
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.system.exitProcess
@@ -51,54 +44,40 @@ private fun pair(rest: FirestoreRest, stateFile: StateFile, source: String, name
     val offer = PairingOffer.parse(if (source.startsWith("famiro://")) source else readQr(File(source)))
         ?: fail("not a famiro pairing code")
     val keys = KeyPair.generate()
-    val session = rest.signUp()
-    val request = Pairing.request(offer, keys, name)
-    val state = ClientState(B64.encode(keys.privateKey), session.uid, session.refreshToken, offer.homeId, B64.encode(offer.hubPublic))
+    val firebase = rest.signUp()
+    val state = ClientState(B64.encode(keys.privateKey), firebase.uid, firebase.refreshToken, offer.homeId, B64.encode(offer.hubPublic))
     stateFile.save(state)
-    rest.put(session, Mailbox.pairing(offer.homeId), WireJson.encodeToString(PairingRequest.serializer(), request))
+    rest.put(firebase, Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, name))
     println("waiting for the hub to confirm…")
-    val ack = awaitReply(rest, session, state, 0) ?: fail("no confirmation from the hub")
+    val ack = awaitReply(rest, firebase, session(state), 0) ?: fail("no confirmation from the hub")
     println(if (ack.result == ResultCode.OK) "paired" else "pairing failed")
 }
 
 private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op) {
     val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
-    val session = rest.refresh(saved.uid, saved.refreshToken)
-    val seq = maxOf(saved.seq + 1, System.currentTimeMillis())
-    val state = saved.copy(refreshToken = session.refreshToken, seq = seq)
+    val firebase = rest.refresh(saved.uid, saved.refreshToken)
+    val seq = ClientSession.nextSeq(saved.seq, System.currentTimeMillis())
+    val state = saved.copy(refreshToken = firebase.refreshToken, seq = seq)
     stateFile.save(state)
-    val channel = channel(state)
-    val command = Command(op, seq, System.currentTimeMillis())
-    val envelope = channel.seal(Direction.C2H, WireJson.encodeToString(Command.serializer(), command).toByteArray())
-    rest.put(session, Mailbox.command(state.home, channel.clientId), WireJson.encodeToString(Envelope.serializer(), envelope))
-    val reply = awaitReply(rest, session, state, seq) ?: fail("no reply from the hub")
+    val session = session(state)
+    rest.put(firebase, session.commandId, session.command(op, seq, System.currentTimeMillis()))
+    val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
     println(listOfNotNull(reply.state.name.lowercase(), reply.error).joinToString(" · "))
     if (reply.error != null) exitProcess(2)
 }
 
-private fun awaitReply(rest: FirestoreRest, session: Session, state: ClientState, seq: Long): Reply? {
-    val channel = channel(state)
-    val id = Mailbox.reply(state.home, channel.clientId)
+private fun awaitReply(rest: FirestoreRest, firebase: Session, session: ClientSession, seq: Long): Reply? {
     val deadline = System.currentTimeMillis() + REPLY_TIMEOUT_MS
     while (System.currentTimeMillis() < deadline) {
-        val reply = rest.take(session, id)?.let { open(channel, it) }
-        if (reply != null && reply.seq == seq) return reply
+        val reply = rest.take(firebase, session.replyId)?.let { session.reply(it, seq) }
+        if (reply != null) return reply
         Thread.sleep(POLL_MS)
     }
     return null
 }
 
-private fun open(channel: Channel, env: String): Reply? = try {
-    val envelope = WireJson.decodeFromString(Envelope.serializer(), env)
-    WireJson.decodeFromString(Reply.serializer(), channel.open(envelope, Direction.H2C).decodeToString())
-} catch (e: ProtocolException) {
-    null
-} catch (e: IllegalArgumentException) {
-    null
-}
-
-private fun channel(state: ClientState): Channel =
-    Channel.forClient(KeyPair.fromPrivate(B64.decode(state.privateKey)), state.home, B64.decode(state.hubKey))
+private fun session(state: ClientState): ClientSession =
+    ClientSession(KeyPair.fromPrivate(B64.decode(state.privateKey)), state.home, B64.decode(state.hubKey))
 
 private fun readQr(file: File): String {
     val image = ImageIO.read(file) ?: fail("cannot read ${file.path}")
