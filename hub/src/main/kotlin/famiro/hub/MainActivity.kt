@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.WindowManager
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
@@ -151,12 +152,14 @@ class MainActivity : Activity() {
         renderPhones()
         admin.visibility = LinearLayout.VISIBLE
         manage.isEnabled = false
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun closeAdmin() {
         MyEntranceService.current?.runtime?.closePairing()
         admin.visibility = LinearLayout.GONE
         qr.setImageDrawable(null)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         dialog?.dismiss()
         render()
     }
