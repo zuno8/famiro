@@ -1,15 +1,13 @@
 package famiro.cli
 
-import kotlinx.serialization.json.JsonElement
+import famiro.core.Mailbox
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import kotlinx.serialization.json.Json
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -20,91 +18,63 @@ class RestException(message: String) : Exception(message)
 
 class Session(val uid: String, val idToken: String, val refreshToken: String)
 
-class Doc(val name: String, val fields: Map<String, String>)
-
-class FirestoreRest(private val project: String, private val apiKey: String, private val database: String) {
+class FirestoreRest(project: String, private val apiKey: String, database: String) {
     private val http = HttpClient.newHttpClient()
-    private val base = "https://firestore.googleapis.com/v1/projects/$project/databases/$database/documents"
+    private val base = "https://firestore.googleapis.com/v1/projects/$project/databases/$database/documents/${Mailbox.COLLECTION}"
 
     fun signUp(): Session {
-        val body = post("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$apiKey", null, """{"returnSecureToken":true}""")
+        val request = HttpRequest.newBuilder(URI("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$apiKey"))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("""{"returnSecureToken":true}"""))
+            .build()
+        val body = json(send(request))
         return Session(body.str("localId"), body.str("idToken"), body.str("refreshToken"))
     }
 
     fun refresh(uid: String, refreshToken: String): Session {
-        val form = "grant_type=refresh_token&refresh_token=$refreshToken"
         val request = HttpRequest.newBuilder(URI("https://securetoken.googleapis.com/v1/token?key=$apiKey"))
             .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString(form))
+            .POST(HttpRequest.BodyPublishers.ofString("grant_type=refresh_token&refresh_token=$refreshToken"))
             .build()
-        val body = send(request)
+        val body = json(send(request))
         if (body.str("user_id") != uid) throw RestException("token belongs to another user")
         return Session(uid, body.str("id_token"), body.str("refresh_token"))
     }
 
-    fun get(session: Session, path: String): Doc = toDoc(send(authed(session, "$base/$path").GET().build()))
-
-    fun create(session: Session, collection: String, fields: Map<String, String>, expireAt: Instant) {
+    fun put(session: Session, id: String, envelope: String) {
         val doc = buildJsonObject {
             putJsonObject("fields") {
-                fields.forEach { (k, v) -> putJsonObject(k) { put("stringValue", v) } }
-                putJsonObject("expireAt") { put("timestampValue", expireAt.toString()) }
-            }
-        }
-        post("$base/$collection", session, doc.toString())
-    }
-
-    fun whereEquals(session: Session, collection: String, field: String, value: String): List<Doc> {
-        val query = buildJsonObject {
-            putJsonObject("structuredQuery") {
-                put("from", buildJsonArray { add(buildJsonObject { put("collectionId", collection) }) })
-                putJsonObject("where") {
-                    putJsonObject("fieldFilter") {
-                        putJsonObject("field") { put("fieldPath", field) }
-                        put("op", "EQUAL")
-                        putJsonObject("value") { put("stringValue", value) }
-                    }
+                putJsonObject("env") { put("stringValue", envelope) }
+                putJsonObject("expireAt") {
+                    put("timestampValue", Instant.now().plusMillis(Mailbox.TTL_MS).toString())
                 }
             }
         }
-        val request = authed(session, "$base:runQuery").POST(HttpRequest.BodyPublishers.ofString(query.toString())).build()
-        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
-        if (response.statusCode() != 200) throw RestException("query ${response.statusCode()}: ${response.body()}")
-        return Json.parseToJsonElement(response.body()).jsonArray
-            .mapNotNull { it.jsonObject["document"]?.jsonObject }
-            .map(::toDoc)
-    }
-
-    fun delete(session: Session, name: String) {
-        val request = HttpRequest.newBuilder(URI("https://firestore.googleapis.com/v1/$name"))
-            .header("Authorization", "Bearer ${session.idToken}")
-            .DELETE()
+        val request = authed(session, id)
+            .header("Content-Type", "application/json")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(doc.toString()))
             .build()
         send(request)
     }
 
-    private fun post(url: String, session: Session?, json: String): JsonObject {
-        val builder = session?.let { authed(it, url) } ?: HttpRequest.newBuilder(URI(url))
-        return send(builder.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json)).build())
+    fun take(session: Session, id: String): String? {
+        val response = http.send(authed(session, id).GET().build(), HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() == 404) return null
+        if (response.statusCode() != 200) throw RestException("GET ${response.statusCode()}: ${response.body()}")
+        send(authed(session, id).DELETE().build())
+        return json(response.body())["fields"]?.jsonObject?.get("env")?.jsonObject?.get("stringValue")?.jsonPrimitive?.content
     }
 
-    private fun authed(session: Session, url: String): HttpRequest.Builder =
-        HttpRequest.newBuilder(URI(url)).header("Authorization", "Bearer ${session.idToken}")
+    private fun authed(session: Session, id: String): HttpRequest.Builder =
+        HttpRequest.newBuilder(URI("$base/$id")).header("Authorization", "Bearer ${session.idToken}")
 
-    private fun send(request: HttpRequest): JsonObject {
+    private fun send(request: HttpRequest): String {
         val response = http.send(request, HttpResponse.BodyHandlers.ofString())
         if (response.statusCode() !in 200..299) throw RestException("${request.method()} ${response.statusCode()}: ${response.body()}")
-        return if (response.body().isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(response.body()).jsonObject
+        return response.body()
     }
 
-    private fun toDoc(json: JsonObject): Doc {
-        val fields = json["fields"]?.jsonObject.orEmpty()
-            .mapNotNull { (k, v) -> stringValue(v)?.let { k to it } }
-            .toMap()
-        return Doc(json.str("name"), fields)
-    }
-
-    private fun stringValue(value: JsonElement): String? = value.jsonObject["stringValue"]?.jsonPrimitive?.content
+    private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
     private fun JsonObject.str(key: String): String =
         this[key]?.jsonPrimitive?.content ?: throw RestException("missing $key")

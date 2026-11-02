@@ -13,7 +13,6 @@ data class ClientState(
     val refreshToken: String,
     val home: String,
     val hubKey: String,
-    val hubUid: String,
     val seq: Long = 0,
 )
 

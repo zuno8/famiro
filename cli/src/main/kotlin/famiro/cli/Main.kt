@@ -10,14 +10,16 @@ import famiro.core.Command
 import famiro.core.Direction
 import famiro.core.Envelope
 import famiro.core.KeyPair
+import famiro.core.Mailbox
 import famiro.core.Op
 import famiro.core.Pairing
 import famiro.core.PairingOffer
+import famiro.core.PairingRequest
 import famiro.core.ProtocolException
 import famiro.core.Reply
+import famiro.core.ResultCode
 import famiro.core.WireJson
 import java.io.File
-import java.time.Instant
 import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
@@ -29,7 +31,6 @@ env: FAMIRO_PROJECT, FAMIRO_DATABASE, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.f
 
 private const val REPLY_TIMEOUT_MS = 150_000L
 private const val POLL_MS = 1_000L
-private const val EXPIRY_SECONDS = 3600L
 
 fun main(args: Array<String>) {
     val project = System.getenv("FAMIRO_PROJECT") ?: fail(USAGE)
@@ -51,21 +52,13 @@ private fun pair(rest: FirestoreRest, stateFile: StateFile, source: String, name
         ?: fail("not a famiro pairing code")
     val keys = KeyPair.generate()
     val session = rest.signUp()
-    val home = rest.get(session, "homes/${offer.homeId}")
-    val hubUid = home.fields["hubUid"] ?: fail("home has no hub")
-    if (home.fields["hubKey"] != B64.encode(offer.hubPublic)) fail("hub key in the QR does not match the home")
     val request = Pairing.request(offer, keys, name)
-    rest.create(
-        session,
-        "pairings",
-        mapOf("home" to request.home, "hubUid" to hubUid, "uid" to session.uid, "pub" to request.pub, "name" to request.name, "mac" to request.mac),
-        Instant.now().plusSeconds(EXPIRY_SECONDS),
-    )
-    val state = ClientState(B64.encode(keys.privateKey), session.uid, session.refreshToken, offer.homeId, B64.encode(offer.hubPublic), hubUid)
+    val state = ClientState(B64.encode(keys.privateKey), session.uid, session.refreshToken, offer.homeId, B64.encode(offer.hubPublic))
     stateFile.save(state)
+    rest.put(session, Mailbox.pairing(offer.homeId), WireJson.encodeToString(PairingRequest.serializer(), request))
     println("waiting for the hub to confirm…")
-    val ack = awaitReply(rest, session, channel(state), 0) ?: fail("no confirmation from the hub")
-    println(if (ack.result.name == "OK") "paired" else "pairing failed")
+    val ack = awaitReply(rest, session, state, 0) ?: fail("no confirmation from the hub")
+    println(if (ack.result == ResultCode.OK) "paired" else "pairing failed")
 }
 
 private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op) {
@@ -77,32 +70,26 @@ private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op) {
     val channel = channel(state)
     val command = Command(op, seq, System.currentTimeMillis())
     val envelope = channel.seal(Direction.C2H, WireJson.encodeToString(Command.serializer(), command).toByteArray())
-    rest.create(
-        session,
-        "commands",
-        mapOf("home" to state.home, "hubUid" to state.hubUid, "uid" to state.uid, "env" to WireJson.encodeToString(Envelope.serializer(), envelope)),
-        Instant.now().plusSeconds(EXPIRY_SECONDS),
-    )
-    val reply = awaitReply(rest, session, channel, seq) ?: fail("no reply from the hub")
+    rest.put(session, Mailbox.command(state.home, channel.clientId), WireJson.encodeToString(Envelope.serializer(), envelope))
+    val reply = awaitReply(rest, session, state, seq) ?: fail("no reply from the hub")
     println(listOfNotNull(reply.state.name.lowercase(), reply.error).joinToString(" · "))
     if (reply.error != null) exitProcess(2)
 }
 
-private fun awaitReply(rest: FirestoreRest, session: Session, channel: Channel, seq: Long): Reply? {
+private fun awaitReply(rest: FirestoreRest, session: Session, state: ClientState, seq: Long): Reply? {
+    val channel = channel(state)
+    val id = Mailbox.reply(state.home, channel.clientId)
     val deadline = System.currentTimeMillis() + REPLY_TIMEOUT_MS
     while (System.currentTimeMillis() < deadline) {
-        for (doc in rest.whereEquals(session, "replies", "uid", session.uid)) {
-            rest.delete(session, doc.name)
-            val reply = open(channel, doc.fields["env"]) ?: continue
-            if (reply.seq == seq) return reply
-        }
+        val reply = rest.take(session, id)?.let { open(channel, it) }
+        if (reply != null && reply.seq == seq) return reply
         Thread.sleep(POLL_MS)
     }
     return null
 }
 
-private fun open(channel: Channel, env: String?): Reply? = try {
-    val envelope = WireJson.decodeFromString(Envelope.serializer(), env ?: return null)
+private fun open(channel: Channel, env: String): Reply? = try {
+    val envelope = WireJson.decodeFromString(Envelope.serializer(), env)
     WireJson.decodeFromString(Reply.serializer(), channel.open(envelope, Direction.H2C).decodeToString())
 } catch (e: ProtocolException) {
     null
