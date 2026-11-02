@@ -6,68 +6,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function home(id) {
-      return get(/databases/$(database)/documents/homes/$(id)).data;
+    function mailboxId(id) {
+      return id.matches('^[A-Za-z0-9_-]{22}_(p|[cr]_[A-Za-z0-9_-]{22})$');
     }
 
-    function smallString(value, max) {
-      return value is string && value.size() > 0 && value.size() <= max;
-    }
-
-    function validExpiry(data) {
-      return data.expireAt is timestamp
+    function validMessage(data) {
+      return data.keys().hasOnly(['env', 'expireAt'])
+        && data.env is string
+        && data.env.size() > 0
+        && data.env.size() <= 2048
+        && data.expireAt is timestamp
         && data.expireAt > request.time
-        && data.expireAt < request.time + duration.value(2, 'd');
+        && data.expireAt < request.time + duration.value(10, 'm');
     }
 
-    function validHome(data) {
-      return data.keys().hasOnly(['hubUid', 'hubKey', 'members'])
-        && data.hubUid == request.auth.uid
-        && smallString(data.hubKey, 64)
-        && data.members is list
-        && data.members.size() <= 50;
-    }
-
-    match /homes/{homeId} {
-      allow get: if signedIn();
-      allow create: if signedIn() && validHome(request.resource.data);
-      allow update: if signedIn()
-        && resource.data.hubUid == request.auth.uid
-        && validHome(request.resource.data);
-      allow delete: if signedIn() && resource.data.hubUid == request.auth.uid;
-    }
-
-    match /pairings/{id} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['home', 'hubUid', 'uid', 'pub', 'name', 'mac', 'expireAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.hubUid == home(request.resource.data.home).hubUid
-        && smallString(request.resource.data.pub, 64)
-        && smallString(request.resource.data.name, 64)
-        && smallString(request.resource.data.mac, 64)
-        && validExpiry(request.resource.data);
-      allow read, delete: if signedIn() && resource.data.hubUid == request.auth.uid;
-    }
-
-    match /commands/{id} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['home', 'hubUid', 'uid', 'env', 'expireAt'])
-        && request.resource.data.uid == request.auth.uid
-        && request.auth.uid in home(request.resource.data.home).members
-        && request.resource.data.hubUid == home(request.resource.data.home).hubUid
-        && smallString(request.resource.data.env, 2048)
-        && validExpiry(request.resource.data);
-      allow read, delete: if signedIn() && resource.data.hubUid == request.auth.uid;
-    }
-
-    match /replies/{id} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['home', 'uid', 'env', 'expireAt'])
-        && home(request.resource.data.home).hubUid == request.auth.uid
-        && smallString(request.resource.data.uid, 128)
-        && smallString(request.resource.data.env, 2048)
-        && validExpiry(request.resource.data);
-      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+    match /mailbox/{id} {
+      allow get, delete: if signedIn() && mailboxId(id);
+      allow create, update: if signedIn() && mailboxId(id) && validMessage(request.resource.data);
     }
   }
 }
