@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">famiro</string>
+    <string name="app_name">Famiro</string>
     <string name="locked">Locked</string>
     <string name="unlocked">Unlocked</string>
     <string name="unknown">—</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">famiro hub</string>
+    <string name="app_name">Famiro Hub</string>
     <string name="accessibility_description">Operates MyEntrance for paired phones.</string>
     <string name="myentrance">MyEntrance</string>
     <string name="accessibility">Accessibility</string>
