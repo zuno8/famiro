@@ -5,10 +5,8 @@ import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import famiro.core.B64
 import famiro.core.CommandHandler
 import famiro.core.DoorController
 import famiro.core.Envelope
@@ -27,14 +25,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.SerializationException
 
-class PendingPairing(val request: PairingRequest, val uid: String)
+class PendingPairing(val request: PairingRequest)
 
 class HubRuntime(private val context: Context, door: DoorController, private val scope: CoroutineScope) {
     val store = HubStore(context)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
     private val handler = CommandHandler(store.keyPair, store.homeId, store, ReplayGuard(store), door, clock)
-    private val listeners = mutableListOf<ListenerRegistration>()
+    private val listeners = mutableMapOf<String, ListenerRegistration>()
     private var relay: Relay? = null
 
     private val _pending = MutableStateFlow<PendingPairing?>(null)
@@ -54,7 +52,7 @@ class HubRuntime(private val context: Context, door: DoorController, private val
     }
 
     fun stop() {
-        listeners.forEach { it.remove() }
+        listeners.values.forEach { it.remove() }
         listeners.clear()
         _online.value = false
     }
@@ -70,64 +68,58 @@ class HubRuntime(private val context: Context, door: DoorController, private val
         window.close()
         _pending.value = null
         val client = try {
-            pairing.request.toClient(pairing.uid)
+            pairing.request.toClient()
         } catch (e: ProtocolException) {
             return
         }
         store.addClient(client)
-        scope.launch {
-            val relay = relay ?: return@launch
-            publishHome(relay)
-            relay.reply(client.uid, encode(pairingAck(store.keyPair, store.homeId, client, clock())))
-        }
+        val relay = relay ?: return
+        listenTo(relay, client.clientId)
+        scope.launch { relay.reply(client.clientId, encode(pairingAck(store.keyPair, store.homeId, client, clock()))) }
     }
 
     fun revoke(client: PairedClient) {
         store.removeClient(client.clientId)
-        scope.launch { relay?.let { publishHome(it) } }
+        listeners.remove(client.clientId)?.remove()
+        scope.launch { relay?.clear(client.clientId) }
     }
 
     private suspend fun connect() {
         val app = firebaseApp()
         val auth = FirebaseAuth.getInstance(app)
-        val user = auth.currentUser ?: auth.signInAnonymously().await().user ?: return
-        val relay = Relay(FirebaseFirestore.getInstance(app, BuildConfig.FIRESTORE_DATABASE), user.uid, store.homeId)
-        publishHome(relay)
+        auth.currentUser ?: auth.signInAnonymously().await().user ?: return
+        val relay = Relay(FirebaseFirestore.getInstance(app, BuildConfig.FIRESTORE_DATABASE), store.homeId)
         this.relay = relay
-        listeners += relay.onCommands(::onCommand)
-        listeners += relay.onPairings(::onPairing)
+        listeners[PAIRING] = relay.onPairing(::onPairing)
+        store.clients().forEach { listenTo(relay, it.clientId) }
         _online.value = true
         Log.i(TAG, "relay online")
     }
 
-    private suspend fun publishHome(relay: Relay) {
-        relay.publishHome(B64.encode(store.keyPair.publicKey), store.clients().map { it.uid }.distinct())
+    private fun listenTo(relay: Relay, clientId: String) {
+        listeners.remove(clientId)?.remove()
+        listeners[clientId] = relay.onCommand(clientId, ::onCommand)
     }
 
-    private fun onCommand(doc: DocumentSnapshot) {
+    private fun onCommand(text: String) {
         scope.launch {
             val relay = relay ?: return@launch
-            relay.delete(doc.reference)
-            val envelope = decode(doc.getString("env")) ?: return@launch
-            val client = store.client(envelope.client) ?: return@launch
+            val envelope = decode(text) ?: return@launch
             val reply = handler.handle(envelope) ?: return@launch
-            relay.reply(client.uid, encode(reply))
+            relay.reply(envelope.client, encode(reply))
         }
     }
 
-    private fun onPairing(doc: DocumentSnapshot) {
-        scope.launch {
-            relay?.delete(doc.reference)
-            val request = PairingRequest(
-                home = doc.getString("home") ?: return@launch,
-                pub = doc.getString("pub") ?: return@launch,
-                name = doc.getString("name") ?: return@launch,
-                mac = doc.getString("mac") ?: return@launch,
-            )
-            val uid = doc.getString("uid") ?: return@launch
-            if (!window.check(request)) return@launch
-            _pending.value = PendingPairing(request, uid)
+    private fun onPairing(text: String) {
+        val request = try {
+            WireJson.decodeFromString(PairingRequest.serializer(), text)
+        } catch (e: SerializationException) {
+            return
+        } catch (e: IllegalArgumentException) {
+            return
         }
+        if (!window.check(request)) return
+        _pending.value = PendingPairing(request)
     }
 
     private fun decode(text: String?): Envelope? = try {
@@ -153,5 +145,6 @@ class HubRuntime(private val context: Context, door: DoorController, private val
     companion object {
         private const val TAG = "famiro"
         private const val APP_NAME = "famiro"
+        private const val PAIRING = "pairing"
     }
 }

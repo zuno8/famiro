@@ -31,7 +31,7 @@ class HubStore(context: Context) : SeqStore, Allowlist {
         val array = JSONArray(prefs.getString(KEY_CLIENTS, "[]"))
         return (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
-            PairedClient(o.getString("id"), B64.decode(o.getString("pub")), o.getString("name"), o.getString("uid"))
+            PairedClient(o.getString("id"), B64.decode(o.getString("pub")), o.getString("name"))
         }
     }
 
@@ -76,8 +76,7 @@ class HubStore(context: Context) : SeqStore, Allowlist {
                 JSONObject()
                     .put("id", it.clientId)
                     .put("pub", B64.encode(it.publicKey))
-                    .put("name", it.name)
-                    .put("uid", it.uid),
+                    .put("name", it.name),
             )
         }
         prefs.edit().putString(KEY_CLIENTS, array.toString()).commit()
