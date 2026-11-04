@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="famiro_background">#F5F6FA</color>
+    <color name="famiro_icon_tile">#0D1015</color>
+    <color name="famiro_icon_glyph">#2CC78E</color>
+</resources>

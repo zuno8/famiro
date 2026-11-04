@@ -3,29 +3,15 @@ package famiro.client
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,28 +21,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
+import famiro.ui.Dial
+import famiro.ui.LocalPalette
+import famiro.ui.PillButton
+import famiro.ui.TopBar
+import famiro.ui.R as UiR
 import java.util.Date
 
 @Composable
@@ -87,11 +68,11 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
     }
     val color by animateColorAsState(target, label = "door")
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopBar { Menu(onUnpair) }
+        TopBar(stringResource(R.string.app_name)) { Menu(onUnpair) }
         Spacer(Modifier.weight(1f))
         Dial(color = color, busy = state.busy, onClick = onRefresh) {
             Icon(
-                painter = painterResource(if (state.door == DoorState.UNLOCKED) R.drawable.ic_lock_open else R.drawable.ic_lock),
+                painter = painterResource(if (state.door == DoorState.UNLOCKED) UiR.drawable.ic_lock_open else UiR.drawable.ic_lock),
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier.size(88.dp),
@@ -129,10 +110,10 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
 private fun PairScreen(state: UiState, onScan: () -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopBar {}
+        TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
         Dial(color = palette.accent, busy = state.busy, size = 200.dp, onClick = null) {
-            Icon(painterResource(R.drawable.ic_qr), contentDescription = null, tint = palette.accent, modifier = Modifier.size(72.dp))
+            Icon(painterResource(UiR.drawable.ic_qr), contentDescription = null, tint = palette.accent, modifier = Modifier.size(72.dp))
         }
         Spacer(Modifier.height(36.dp))
         StatusLine(state)
@@ -143,33 +124,12 @@ private fun PairScreen(state: UiState, onScan: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(actions: @Composable () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .padding(start = 24.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        actions()
-    }
-}
-
-@Composable
 private fun Menu(onUnpair: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.settings), tint = LocalPalette.current.muted)
+            Icon(painterResource(UiR.drawable.ic_more), contentDescription = stringResource(R.string.settings), tint = LocalPalette.current.muted)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.unpair)) }, onClick = {
@@ -209,66 +169,6 @@ private fun StatusLine(state: UiState) {
         color = if (problem != null) palette.danger else palette.muted,
         modifier = Modifier.height(22.dp),
     )
-}
-
-@Composable
-private fun PillButton(text: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(32.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = color,
-            contentColor = Color.White,
-            disabledContainerColor = color.copy(alpha = 0.35f),
-            disabledContentColor = Color.White.copy(alpha = 0.8f),
-        ),
-        modifier = Modifier
-            .padding(horizontal = 32.dp)
-            .fillMaxWidth()
-            .height(64.dp),
-    ) {
-        Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun Dial(color: Color, busy: Boolean, onClick: (() -> Unit)?, size: Dp = 248.dp, content: @Composable () -> Unit) {
-    val angle = if (busy) spinAngle() else null
-    Box(
-        Modifier
-            .size(size + 72.dp)
-            .drawBehind {
-                drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.22f), Color.Transparent)))
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(size)
-                .clip(CircleShape)
-                .then(if (onClick != null) Modifier.clickable(enabled = !busy, onClick = onClick) else Modifier)
-                .drawBehind { ring(color, angle) },
-            contentAlignment = Alignment.Center,
-        ) { content() }
-    }
-}
-
-@Composable
-private fun spinAngle(): Float {
-    val transition = rememberInfiniteTransition(label = "spin")
-    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1_100, easing = LinearEasing)), label = "angle")
-    return angle
-}
-
-private fun DrawScope.ring(color: Color, angle: Float?) {
-    val stroke = 6.dp.toPx()
-    val inset = stroke / 2
-    val arcSize = Size(size.width - stroke, size.height - stroke)
-    drawCircle(color.copy(alpha = 0.10f))
-    drawCircle(color.copy(alpha = if (angle == null) 1f else 0.25f), radius = size.minDimension / 2 - inset, style = Stroke(stroke))
-    if (angle == null) return
-    drawArc(color, angle - 90f, 90f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
 }
 
 @StringRes

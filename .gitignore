@@ -7,6 +7,7 @@
 !/core/
 !/hub/
 !/client/
+!/ui/
 !/cli/
 !/firestore/
 !/firebase.json
