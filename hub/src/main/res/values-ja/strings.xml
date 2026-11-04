@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_description">ペアリングしたスマホからの操作で MyEntrance を動かします。</string>
+    <string name="accessibility_description">ペアリングしたリモート端末からの操作で MyEntrance を動かします。</string>
     <string name="accessibility">ユーザー補助</string>
     <string name="battery">バッテリー</string>
     <string name="relay">中継</string>
@@ -8,12 +8,11 @@
     <string name="unlocked">解錠中</string>
     <string name="unknown">ドア</string>
     <string name="updated">%1$s 確認</string>
-    <string name="phones">スマホ</string>
+    <string name="devices">リモート端末</string>
     <plurals name="paired_count">
         <item quantity="other">%d 台</item>
     </plurals>
-    <string name="add_phone">スマホを追加</string>
-    <string name="done">完了</string>
+    <string name="add_device">リモート端末を追加</string>
     <string name="remove">解除</string>
     <string name="add">追加</string>
     <string name="cancel">キャンセル</string>
@@ -21,7 +20,7 @@
     <string name="continue_">次へ</string>
     <string name="name">名前</string>
     <string name="password">管理パスワード</string>
-    <string name="change_password">パスワード</string>
+    <string name="current_password">現在のパスワード</string>
     <string name="new_password">新しい管理パスワード</string>
     <string name="repeat_password">もう一度入力</string>
     <string name="wrong_password">パスワードが違います</string>

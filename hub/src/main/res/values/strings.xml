@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Famiro Hub</string>
-    <string name="accessibility_description">Operates MyEntrance for paired phones.</string>
+    <string name="accessibility_description">Operates MyEntrance for paired remote devices.</string>
     <string name="myentrance">MyEntrance</string>
     <string name="accessibility">Accessibility</string>
     <string name="battery">Battery</string>
@@ -10,13 +10,12 @@
     <string name="unlocked">Unlocked</string>
     <string name="unknown">Door</string>
     <string name="updated">Checked %1$s</string>
-    <string name="phones">Phones</string>
+    <string name="devices">Remote devices</string>
     <plurals name="paired_count">
         <item quantity="one">%d paired</item>
         <item quantity="other">%d paired</item>
     </plurals>
-    <string name="add_phone">Add phone</string>
-    <string name="done">Done</string>
+    <string name="add_device">Add remote device</string>
     <string name="remove">Remove</string>
     <string name="add">Add</string>
     <string name="cancel">Cancel</string>
@@ -25,7 +24,7 @@
     <string name="continue_">Continue</string>
     <string name="name">Name</string>
     <string name="password">Admin password</string>
-    <string name="change_password">Password</string>
+    <string name="current_password">Current password</string>
     <string name="new_password">New admin password</string>
     <string name="repeat_password">Repeat password</string>
     <string name="wrong_password">Wrong password</string>

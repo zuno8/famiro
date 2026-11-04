@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -97,23 +98,24 @@ fun FirstRun(error: Int?, onSubmit: (String, String) -> Unit) {
 fun HubHome(
     checks: Checks,
     door: DoorView,
-    phoneCount: Int,
-    onPhones: () -> Unit,
-    onAdd: () -> Unit,
+    deviceCount: Int,
+    onDevices: () -> Unit,
+    onPassword: () -> Unit,
     onAccessibility: () -> Unit,
     onBattery: () -> Unit,
 ) {
-    val palette = LocalPalette.current
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.app_name))
+        TopBar(stringResource(R.string.app_name)) {
+            IconButton(onClick = onPassword) {
+                Icon(painterResource(UiR.drawable.ic_key), contentDescription = stringResource(R.string.password), tint = LocalPalette.current.muted)
+            }
+        }
         Spacer(Modifier.height(8.dp))
         DoorStrip(door)
         Spacer(Modifier.height(16.dp))
-        PhonesCard(phoneCount, enabled = checks.relay, onClick = onPhones)
+        DevicesCard(deviceCount, onClick = onDevices)
         Spacer(Modifier.weight(1f))
         SetupChips(checks, onAccessibility, onBattery)
-        Spacer(Modifier.height(20.dp))
-        PillButton(stringResource(R.string.add_phone), palette.accent, enabled = checks.relay, onClick = onAdd)
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -155,71 +157,80 @@ private fun DoorStrip(door: DoorView) {
 }
 
 @Composable
-private fun PhonesCard(count: Int, enabled: Boolean, onClick: () -> Unit) {
+private fun DevicesCard(count: Int, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    Card(Modifier.clickable(enabled = enabled, onClick = onClick)) {
+    Card(Modifier.clickable(onClick = onClick)) {
         Row(Modifier.padding(horizontal = 20.dp).height(128.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(UiR.drawable.ic_phone, palette.accent, 64.dp)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.phones), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.devices), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(4.dp))
                 Text(pluralStringResource(R.plurals.paired_count, count, count), fontSize = 15.sp, color = palette.muted)
             }
-            Icon(painterResource(UiR.drawable.ic_lock), contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(24.dp))
+            if (count == 0) {
+                IconBadge(UiR.drawable.ic_add, palette.accent, 40.dp)
+            } else {
+                Icon(painterResource(UiR.drawable.ic_lock), contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(24.dp))
+            }
         }
     }
 }
 
 @Composable
-fun HubPhones(
-    phones: List<PairedClient>,
-    qr: Bitmap?,
+fun HubDevices(
+    devices: List<PairedClient>,
+    canAdd: Boolean,
     onAdd: () -> Unit,
     onRename: (PairedClient) -> Unit,
     onRemove: (PairedClient) -> Unit,
-    onPassword: () -> Unit,
-    onDone: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.phones)) {
-            TextButton(onClick = onPassword) { Text(stringResource(R.string.change_password), color = palette.muted) }
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        TopBar(stringResource(R.string.devices), onBack = onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
-            if (qr != null) {
-                Surface(shape = RoundedCornerShape(28.dp), color = Color.White, shadowElevation = 2.dp) {
-                    Box(Modifier.size(264.dp).padding(18.dp)) {
-                        Image(qr.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
-                    }
+            Card {
+                devices.forEach { device ->
+                    PhoneRow(device, onRename, onRemove)
+                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = palette.muted.copy(alpha = 0.15f))
                 }
-                Spacer(Modifier.height(20.dp))
-            }
-            if (phones.isNotEmpty()) {
-                Card {
-                    phones.forEachIndexed { index, phone ->
-                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = palette.muted.copy(alpha = 0.15f))
-                        PhoneRow(phone, onRename, onRemove)
-                    }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .clickable(enabled = canAdd, onClick = onAdd)
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val tint = if (canAdd) palette.accent else palette.muted
+                    Icon(painterResource(UiR.drawable.ic_add), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(stringResource(R.string.add_device), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = tint)
                 }
             }
             Spacer(Modifier.height(24.dp))
         }
-        if (qr == null) {
-            PillButton(stringResource(R.string.add_phone), palette.accent, enabled = true, onClick = onAdd)
-        } else {
-            PillButton(stringResource(R.string.done), palette.accent, enabled = true, onClick = onDone)
-        }
-        Spacer(Modifier.height(32.dp))
     }
+}
+
+@Composable
+fun QrDialog(qr: Bitmap, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        text = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Surface(shape = RoundedCornerShape(20.dp), color = Color.White) {
+                    Image(qr.asImageBitmap(), contentDescription = null, modifier = Modifier.size(248.dp).padding(14.dp))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -313,23 +324,28 @@ private fun IconBadge(icon: Int, color: Color, size: androidx.compose.ui.unit.Dp
     }
 }
 
+enum class PasswordMode { ENTER, CHANGE }
+
 @Composable
-fun PasswordDialog(change: Boolean, error: Int?, onSubmit: (String, String) -> Unit, onDismiss: () -> Unit) {
-    var first by remember(change) { mutableStateOf("") }
-    var second by remember(change) { mutableStateOf("") }
+fun PasswordDialog(mode: PasswordMode, error: Int?, onSubmit: (current: String, new: String, repeat: String) -> Unit, onDismiss: () -> Unit) {
+    var current by remember(mode) { mutableStateOf("") }
+    var fresh by remember(mode) { mutableStateOf("") }
+    var repeat by remember(mode) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
             Column {
-                PasswordField(first, if (change) R.string.new_password else R.string.password) { first = it }
-                if (change) {
+                PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
+                if (mode == PasswordMode.CHANGE) {
                     Spacer(Modifier.height(8.dp))
-                    PasswordField(second, R.string.repeat_password) { second = it }
+                    PasswordField(fresh, R.string.new_password) { fresh = it }
+                    Spacer(Modifier.height(8.dp))
+                    PasswordField(repeat, R.string.repeat_password) { repeat = it }
                 }
                 ErrorLine(error)
             }
         },
-        confirmButton = { TextButton(onClick = { onSubmit(first, second) }) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { TextButton(onClick = { onSubmit(current, fresh, repeat) }) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
@@ -25,12 +26,12 @@ import famiro.ui.FamiroTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
-    private enum class Gate { NONE, UNLOCK_LIST, UNLOCK_ADD, CHANGE }
+    private enum class Gate { NONE, LIST, ADD, CHANGE }
 
     private var resumes by mutableIntStateOf(0)
     private var unlocked by mutableStateOf(false)
     private var qr by mutableStateOf<Bitmap?>(null)
-    private var phones by mutableStateOf<List<PairedClient>>(emptyList())
+    private var devices by mutableStateOf<List<PairedClient>>(emptyList())
     private var gate by mutableStateOf(Gate.NONE)
     private var passwordError by mutableStateOf<Int?>(null)
     private var naming by mutableStateOf<PairedClient?>(null)
@@ -67,16 +68,17 @@ class MainActivity : ComponentActivity() {
         }
 
         if (unlocked) {
-            HubPhones(
-                phones = phones,
-                qr = qr,
+            BackHandler(onBack = ::lock)
+            HubDevices(
+                devices = devices,
+                canAdd = online,
                 onAdd = ::startAdding,
                 onRename = { naming = it },
                 onRemove = ::remove,
-                onPassword = { openGate(Gate.CHANGE) },
-                onDone = ::stopAdding,
+                onBack = ::lock,
             )
         } else {
+            val count = store.clients().size
             HubHome(
                 checks = Checks(
                     myEntrance = MyEntranceScreen.installed(this),
@@ -85,17 +87,23 @@ class MainActivity : ComponentActivity() {
                     relay = online,
                 ),
                 door = door,
-                phoneCount = store.clients().size,
-                onPhones = { openGate(Gate.UNLOCK_LIST) },
-                onAdd = { openGate(Gate.UNLOCK_ADD) },
+                deviceCount = count,
+                onDevices = { openGate(if (count == 0) Gate.ADD else Gate.LIST) },
+                onPassword = { openGate(Gate.CHANGE) },
                 onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 onBattery = ::requestUnrestricted,
             )
         }
 
         if (gate != Gate.NONE) {
-            PasswordDialog(gate == Gate.CHANGE, passwordError, onSubmit = ::submitGate, onDismiss = ::closeGate)
+            PasswordDialog(
+                mode = if (gate == Gate.CHANGE) PasswordMode.CHANGE else PasswordMode.ENTER,
+                error = passwordError,
+                onSubmit = ::submitGate,
+                onDismiss = ::closeGate,
+            )
         }
+        qr?.let { QrDialog(it, onCancel = ::stopAdding) }
         val request = pending
         if (request != null && qr != null && runtime != null) {
             ConfirmPairing(
@@ -103,19 +111,19 @@ class MainActivity : ComponentActivity() {
                 onAdd = {
                     val added = runtime.confirm(request)
                     stopAdding()
-                    refreshPhones()
+                    refreshDevices()
                     naming = added
                 },
                 onCancel = ::stopAdding,
             )
         }
-        naming?.let { phone ->
+        naming?.let { device ->
             NameDialog(
-                initial = phone.name,
+                initial = device.name,
                 onSave = { name ->
-                    runtime?.rename(phone, name)
+                    runtime?.rename(device, name)
                     naming = null
-                    refreshPhones()
+                    refreshDevices()
                 },
                 onDismiss = { naming = null },
             )
@@ -143,20 +151,20 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun submitGate(first: String, second: String) {
-        if (gate == Gate.CHANGE) {
-            if (setPassword(first, second)) closeGate()
-            return
-        }
-        if (!store.checkAdminPassword(first)) {
+    private fun submitGate(current: String, fresh: String, repeat: String) {
+        if (!store.checkAdminPassword(current)) {
             passwordError = R.string.wrong_password
             return
         }
-        val adding = gate == Gate.UNLOCK_ADD
+        val target = gate
+        if (target == Gate.CHANGE) {
+            if (setPassword(fresh, repeat)) closeGate()
+            return
+        }
         closeGate()
         unlocked = true
-        refreshPhones()
-        if (adding) startAdding()
+        refreshDevices()
+        if (target == Gate.ADD) startAdding()
     }
 
     private fun startAdding() {
@@ -178,13 +186,13 @@ class MainActivity : ComponentActivity() {
         unlocked = false
     }
 
-    private fun refreshPhones() {
-        phones = store.clients()
+    private fun refreshDevices() {
+        devices = store.clients()
     }
 
     private fun remove(client: PairedClient) {
         MyEntranceService.current?.runtime?.revoke(client)
-        refreshPhones()
+        refreshDevices()
     }
 
     @SuppressLint("BatteryLife")
