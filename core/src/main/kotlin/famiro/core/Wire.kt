@@ -45,8 +45,8 @@ object ErrorCode {
     const val NOT_SYNCED = "not_synced"
     const val APP_UNAVAILABLE = "app_unavailable"
     const val NOT_CONFIRMED = "not_confirmed"
-    const val COOLDOWN = "cooldown"
     const val BUSY = "busy"
+    const val REVOKED = "revoked"
 }
 
 @Serializable

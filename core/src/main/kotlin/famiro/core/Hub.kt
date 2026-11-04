@@ -2,6 +2,7 @@ package famiro.core
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.SerializationException
+import kotlin.math.abs
 
 fun interface Allowlist {
     fun publicKey(clientId: String): ByteArray?
@@ -15,11 +16,12 @@ class CommandHandler(
     private val door: DoorController,
     private val clock: () -> Long,
     private val onOutcome: (Outcome) -> Unit = {},
+    private val revoked: Allowlist = Allowlist { null },
 ) {
     private val running = Mutex()
 
     suspend fun handle(envelope: Envelope): Envelope? {
-        val clientPublic = allowlist.publicKey(envelope.client) ?: return null
+        val clientPublic = allowlist.publicKey(envelope.client) ?: return revokedReply(envelope)
         val channel = Channel.forHub(hub, homeId, clientPublic)
         val command = decode(channel, envelope) ?: return null
         if (!replay.admit(envelope.client, command, clock())) return null
@@ -34,6 +36,18 @@ class CommandHandler(
             Outcome(DoorState.UNKNOWN, ErrorCode.BUSY)
         }
 
+        return seal(channel, command, outcome)
+    }
+
+    private fun revokedReply(envelope: Envelope): Envelope? {
+        val key = revoked.publicKey(envelope.client) ?: return null
+        val channel = Channel.forHub(hub, homeId, key)
+        val command = decode(channel, envelope) ?: return null
+        if (abs(clock() - command.ts) > REVOKED_WINDOW_MS) return null
+        return seal(channel, command, Outcome(DoorState.UNKNOWN, ErrorCode.REVOKED))
+    }
+
+    private fun seal(channel: Channel, command: Command, outcome: Outcome): Envelope {
         val reply = Reply(
             seq = command.seq,
             result = if (outcome.error == null) ResultCode.OK else ResultCode.ERROR,
@@ -50,6 +64,10 @@ class CommandHandler(
         null
     } catch (e: SerializationException) {
         null
+    }
+
+    companion object {
+        private const val REVOKED_WINDOW_MS = 60_000L
     }
 
     private suspend fun run(op: Op): Outcome = when (op) {

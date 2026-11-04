@@ -100,5 +100,4 @@ carries the hub key, so it cannot replace that either.
 | `not_synced` | MyEntrance could not reach the lock over BLE |
 | `app_unavailable` | MyEntrance lock view did not appear |
 | `not_confirmed` | the door did not reach the target state after retries |
-| `cooldown` | an actuation came too soon after the previous one |
 | `busy` | another command is running |

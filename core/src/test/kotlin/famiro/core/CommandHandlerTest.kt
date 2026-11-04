@@ -1,6 +1,7 @@
 package famiro.core
 
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -15,6 +16,7 @@ class CommandHandlerTest {
     private val clientChannel = Channel.forClient(client, homeId, hub.publicKey)
 
     private val outcomes = mutableListOf<Outcome>()
+    private val removed = mutableMapOf<String, ByteArray>()
 
     private fun TestScope.handler(screen: FakeScreen) = CommandHandler(
         hub = hub,
@@ -24,6 +26,7 @@ class CommandHandlerTest {
         door = DoorController(screen, { currentTime }),
         clock = { currentTime },
         onOutcome = outcomes::add,
+        revoked = { removed[it] },
     )
 
     private fun TestScope.command(op: Op, seq: Long, channel: Channel = clientChannel): Envelope =
@@ -90,5 +93,26 @@ class CommandHandlerTest {
     fun droppedCommandsReportNothing() = runTest {
         handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.UNLOCK, 1, Channel.forClient(KeyPair.generate(), homeId, hub.publicKey)))
         assertEquals(emptyList(), outcomes)
+    }
+
+    @Test
+    fun removedClientIsToldItWasRevoked() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED)
+        val hubHandler = handler(screen)
+        removed.putAll(paired)
+        paired.clear()
+        val answer = reply(hubHandler.handle(command(Op.UNLOCK, 1))!!)
+        assertEquals(ErrorCode.REVOKED, answer.error)
+        assertEquals(1L, answer.seq)
+        assertEquals(0, screen.taps)
+    }
+
+    @Test
+    fun staleCommandFromRemovedClientGetsNoAnswer() = runTest {
+        val old = command(Op.UNLOCK, 1)
+        advanceTimeBy(61_000)
+        removed.putAll(paired)
+        paired.clear()
+        assertNull(handler(FakeScreen(ScreenState.LOCKED)).handle(old))
     }
 }
