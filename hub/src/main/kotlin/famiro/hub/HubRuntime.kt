@@ -10,6 +10,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import famiro.core.CommandHandler
 import famiro.core.DoorController
 import famiro.core.Envelope
+import famiro.core.Outcome
 import famiro.core.PairedClient
 import famiro.core.PairingRequest
 import famiro.core.PairingWindow
@@ -27,11 +28,16 @@ import kotlinx.serialization.SerializationException
 
 class PendingPairing(val request: PairingRequest)
 
-class HubRuntime(private val context: Context, door: DoorController, private val scope: CoroutineScope) {
+class HubRuntime(
+    private val context: Context,
+    door: DoorController,
+    private val scope: CoroutineScope,
+    onOutcome: (Outcome) -> Unit,
+) {
     val store = HubStore(context)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
-    private val handler = CommandHandler(store.keyPair, store.homeId, store, ReplayGuard(store), door, clock)
+    private val handler = CommandHandler(store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome)
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private var relay: Relay? = null
 

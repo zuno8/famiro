@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">ペアリングしたスマホからの操作で MyEntrance を動かします。</string>
+    <string name="accessibility">ユーザー補助</string>
+    <string name="battery">バッテリー</string>
+    <string name="relay">中継</string>
+    <string name="locked">施錠中</string>
+    <string name="unlocked">解錠中</string>
+    <string name="updated">%1$s 確認</string>
+    <string name="phones">スマホ</string>
+    <string name="done">完了</string>
+    <string name="remove">解除</string>
+    <string name="add">追加</string>
+    <string name="cancel">キャンセル</string>
+    <string name="password">管理パスワード</string>
+    <string name="new_password">新しい管理パスワード</string>
+    <string name="repeat_password">もう一度入力</string>
+    <string name="wrong_password">パスワードが違います</string>
+    <string name="password_mismatch">6文字以上で、2回同じものを入力してください</string>
+    <string name="add_phone">%1$s を追加しますか？</string>
+    <string name="error_not_synced">錠と通信できません</string>
+    <string name="error_app">MyEntrance の準備ができていません</string>
+    <string name="error_other">確認できませんでした</string>
+    <string name="pair_phone">スマホを追加</string>
+</resources>

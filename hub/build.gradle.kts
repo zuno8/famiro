@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -16,6 +17,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     flavorDimensions += "env"
@@ -48,6 +50,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":ui"))
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play.services)
     implementation(platform(libs.firebase.bom))
