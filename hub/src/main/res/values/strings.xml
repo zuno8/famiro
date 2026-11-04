@@ -5,7 +5,7 @@
     <string name="myentrance">MyEntrance</string>
     <string name="accessibility">Accessibility</string>
     <string name="battery">Battery</string>
-    <string name="relay">Relay</string>
+    <string name="relay">Connection</string>
     <string name="locked">Locked</string>
     <string name="unlocked">Unlocked</string>
     <string name="unknown">Door</string>
@@ -33,4 +33,10 @@
     <string name="error_not_synced">Lock out of reach</string>
     <string name="error_app">MyEntrance not ready</string>
     <string name="error_other">Check failed</string>
+    <string name="status">Status</string>
+    <string name="change_password">Change password</string>
+    <string name="myentrance_hint">Installed and registered to your door</string>
+    <string name="accessibility_hint">Lets the hub use MyEntrance</string>
+    <string name="battery_hint">Keeps the hub working in the background</string>
+    <string name="relay_hint">Online for remote devices</string>
 </resources>

@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -104,19 +103,80 @@ fun HubHome(
     onAccessibility: () -> Unit,
     onBattery: () -> Unit,
 ) {
+    val palette = LocalPalette.current
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.app_name)) {
-            IconButton(onClick = onPassword) {
-                Icon(painterResource(UiR.drawable.ic_key), contentDescription = stringResource(R.string.password), tint = LocalPalette.current.muted)
+        TopBar(stringResource(R.string.app_name))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Spacer(Modifier.height(8.dp))
+            DoorStrip(door)
+            Spacer(Modifier.height(16.dp))
+            DevicesCard(deviceCount, onClick = onDevices)
+            SectionTitle(stringResource(R.string.status))
+            Card {
+                StatusRow(R.string.myentrance, R.string.myentrance_hint, checks.myEntrance, null)
+                RowDivider()
+                StatusRow(R.string.accessibility, R.string.accessibility_hint, checks.accessibility, onAccessibility)
+                RowDivider()
+                StatusRow(R.string.battery, R.string.battery_hint, checks.battery, onBattery)
+                RowDivider()
+                StatusRow(R.string.relay, R.string.relay_hint, checks.relay, null)
             }
+            Spacer(Modifier.height(16.dp))
+            Card(Modifier.clickable(onClick = onPassword)) {
+                Row(Modifier.padding(horizontal = 20.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(UiR.drawable.ic_key), contentDescription = null, tint = palette.muted, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(stringResource(R.string.change_password), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
+                }
+            }
+            Spacer(Modifier.height(32.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        DoorStrip(door)
-        Spacer(Modifier.height(16.dp))
-        DevicesCard(deviceCount, onClick = onDevices)
-        Spacer(Modifier.weight(1f))
-        SetupChips(checks, onAccessibility, onBattery)
-        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = LocalPalette.current.muted,
+        modifier = Modifier.padding(start = 40.dp, top = 28.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = LocalPalette.current.muted.copy(alpha = 0.15f))
+}
+
+@Composable
+private fun StatusRow(label: Int, hint: Int, ok: Boolean, onFix: (() -> Unit)?) {
+    val palette = LocalPalette.current
+    val actionable = !ok && onFix != null
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .clickable(enabled = actionable) { onFix?.invoke() }
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(if (ok) UiR.drawable.ic_check else UiR.drawable.ic_alert),
+            contentDescription = null,
+            tint = if (ok) palette.locked else palette.unlocked,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(hint), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = palette.muted)
+        }
+        Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterEnd) {
+            if (actionable) Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
+        }
     }
 }
 
@@ -256,47 +316,6 @@ private fun PhoneRow(phone: PairedClient, onRename: (PairedClient) -> Unit, onRe
         )
         Icon(painterResource(UiR.drawable.ic_edit), contentDescription = stringResource(R.string.name), tint = palette.muted, modifier = Modifier.size(18.dp))
         TextButton(onClick = { onRemove(phone) }) { Text(stringResource(R.string.remove), color = palette.danger) }
-    }
-}
-
-@Composable
-private fun SetupChips(checks: Checks, onAccessibility: () -> Unit, onBattery: () -> Unit) {
-    Column(Modifier.padding(horizontal = 32.dp)) {
-        Row {
-            Chip(stringResource(R.string.myentrance), checks.myEntrance, null, Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Chip(stringResource(R.string.accessibility), checks.accessibility, onAccessibility, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        Row {
-            Chip(stringResource(R.string.battery), checks.battery, onBattery, Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Chip(stringResource(R.string.relay), checks.relay, null, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun Chip(label: String, ok: Boolean, onFix: (() -> Unit)?, modifier: Modifier) {
-    val palette = LocalPalette.current
-    val actionable = !ok && onFix != null
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (ok) MaterialTheme.colorScheme.surface else palette.unlocked.copy(alpha = 0.12f),
-        modifier = modifier
-            .height(40.dp)
-            .clickable(enabled = actionable) { onFix?.invoke() },
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(if (ok) UiR.drawable.ic_check else UiR.drawable.ic_alert),
-                contentDescription = null,
-                tint = if (ok) palette.locked else palette.unlocked,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontSize = 13.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
-        }
     }
 }
 

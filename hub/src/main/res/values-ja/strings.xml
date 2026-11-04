@@ -3,7 +3,7 @@
     <string name="accessibility_description">ペアリングしたリモート端末からの操作で MyEntrance を動かします。</string>
     <string name="accessibility">ユーザー補助</string>
     <string name="battery">バッテリー</string>
-    <string name="relay">中継</string>
+    <string name="relay">接続</string>
     <string name="locked">施錠中</string>
     <string name="unlocked">解錠中</string>
     <string name="unknown">ドア</string>
@@ -29,4 +29,10 @@
     <string name="error_not_synced">錠と通信できません</string>
     <string name="error_app">MyEntrance の準備ができていません</string>
     <string name="error_other">確認できませんでした</string>
+    <string name="status">状態</string>
+    <string name="change_password">パスワードを変更</string>
+    <string name="myentrance_hint">インストールして、ドアに登録済み</string>
+    <string name="accessibility_hint">ハブが MyEntrance を操作するため</string>
+    <string name="battery_hint">バックグラウンドで動き続けるために必要</string>
+    <string name="relay_hint">リモート端末とつながっています</string>
 </resources>
