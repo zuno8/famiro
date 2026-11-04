@@ -26,7 +26,6 @@ class MainActivity : ComponentActivity() {
                     onScan = ::scan,
                     onToggle = controller::toggle,
                     onRefresh = controller::refresh,
-                    onUnpair = controller::unpair,
                 )
             }
         }

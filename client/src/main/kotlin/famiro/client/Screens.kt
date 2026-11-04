@@ -11,19 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,7 +42,6 @@ fun FamiroScreen(
     onScan: () -> Unit,
     onToggle: () -> Unit,
     onRefresh: () -> Unit,
-    onUnpair: () -> Unit,
 ) {
     Box(
         Modifier
@@ -54,12 +49,12 @@ fun FamiroScreen(
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding(),
     ) {
-        if (state.paired) DoorScreen(state, onToggle, onRefresh, onUnpair) else PairScreen(state, onScan)
+        if (state.paired) DoorScreen(state, onToggle, onRefresh) else PairScreen(state, onScan)
     }
 }
 
 @Composable
-private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Unit, onUnpair: () -> Unit) {
+private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Unit) {
     val palette = LocalPalette.current
     val target = when (state.door) {
         DoorState.LOCKED -> palette.locked
@@ -68,9 +63,9 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
     }
     val color by animateColorAsState(target, label = "door")
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopBar(stringResource(R.string.app_name)) { Menu(onUnpair) }
+        TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
-        Dial(color = color, busy = state.busy, onClick = onRefresh) {
+        Dial(color = color, busy = state.busy, onClick = null) {
             Icon(
                 painter = painterResource(if (state.door == DoorState.UNLOCKED) UiR.drawable.ic_lock_open else UiR.drawable.ic_lock),
                 contentDescription = null,
@@ -93,6 +88,8 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
             modifier = Modifier.height(46.dp),
         )
         StatusLine(state)
+        Spacer(Modifier.height(16.dp))
+        RefreshButton(enabled = !state.busy, onClick = onRefresh)
         Spacer(Modifier.weight(1f))
         val action = if (state.door == DoorState.LOCKED) R.string.unlock else R.string.lock
         val actionColor = if (state.door == DoorState.LOCKED) palette.unlocked else palette.locked
@@ -124,32 +121,18 @@ private fun PairScreen(state: UiState, onScan: () -> Unit) {
 }
 
 @Composable
-private fun Menu(onUnpair: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(UiR.drawable.ic_more), contentDescription = stringResource(R.string.settings), tint = LocalPalette.current.muted)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.unpair)) }, onClick = {
-                open = false
-                confirm = true
-            })
-        }
-    }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            text = { Text(stringResource(R.string.unpair_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    onUnpair()
-                }) { Text(stringResource(R.string.unpair), color = LocalPalette.current.danger) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+private fun RefreshButton(enabled: Boolean, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, palette.muted.copy(alpha = 0.35f)),
+        modifier = Modifier.height(44.dp),
+    ) {
+        Icon(painterResource(UiR.drawable.ic_refresh), contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.refresh), color = MaterialTheme.colorScheme.onBackground, fontSize = 15.sp)
     }
 }
 
@@ -177,7 +160,6 @@ private fun problemText(problem: Problem): Int = when (problem) {
     Problem.NOT_SYNCED -> R.string.error_not_synced
     Problem.APP -> R.string.error_app
     Problem.NOT_CONFIRMED -> R.string.error_not_confirmed
-    Problem.COOLDOWN -> R.string.error_cooldown
     Problem.BUSY -> R.string.error_busy
     Problem.BAD_CODE -> R.string.error_code
     Problem.PAIR_FAILED -> R.string.error_pair

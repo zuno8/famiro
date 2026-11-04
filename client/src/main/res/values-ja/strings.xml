@@ -6,17 +6,13 @@
     <string name="unlock">解錠する</string>
     <string name="scan">ハブのコードを読み取る</string>
     <string name="updated">%1$s 更新</string>
-    <string name="unpair">このスマホの登録を解除</string>
-    <string name="unpair_confirm">このスマホの登録を解除しますか？</string>
-    <string name="cancel">キャンセル</string>
-    <string name="settings">設定</string>
     <string name="error_offline">ハブが応答しません</string>
     <string name="error_not_synced">錠と通信できません</string>
     <string name="error_app">ハブの確認が必要です</string>
     <string name="error_not_confirmed">ドアが反応しませんでした</string>
-    <string name="error_cooldown">少し待ってからお試しください</string>
     <string name="error_busy">ハブが処理中です</string>
     <string name="error_code">famiro のコードではありません</string>
     <string name="error_pair">ハブで承認されませんでした</string>
     <string name="error_network">接続できません</string>
+    <string name="refresh">更新</string>
 </resources>

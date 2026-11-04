@@ -8,17 +8,13 @@
     <string name="unlock">Unlock</string>
     <string name="scan">Scan hub code</string>
     <string name="updated">Updated %1$s</string>
-    <string name="unpair">Unpair this phone</string>
-    <string name="unpair_confirm">Unpair this phone?</string>
-    <string name="cancel">Cancel</string>
-    <string name="settings">Settings</string>
     <string name="error_offline">Hub not answering</string>
     <string name="error_not_synced">Lock out of reach</string>
     <string name="error_app">Hub needs attention</string>
     <string name="error_not_confirmed">Door did not respond</string>
-    <string name="error_cooldown">Try again in a moment</string>
     <string name="error_busy">Hub busy</string>
     <string name="error_code">Not a famiro code</string>
     <string name="error_pair">Hub did not confirm</string>
     <string name="error_network">No connection</string>
+    <string name="refresh">Refresh</string>
 </resources>

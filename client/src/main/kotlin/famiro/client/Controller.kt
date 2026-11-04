@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Problem { OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, COOLDOWN, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
+enum class Problem { OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
 
 data class UiState(
     val paired: Boolean,
@@ -74,7 +74,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    fun unpair() {
+    private fun forget() {
         store.forget()
         paired = null
         _state.value = UiState(paired = false)
@@ -90,6 +90,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
             } catch (e: FirebaseException) {
                 return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
             }
+            if (reply?.error == ErrorCode.REVOKED) return@launch forget()
             _state.update { apply(it, reply) }
         }
     }
@@ -116,7 +117,6 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         ErrorCode.NOT_SYNCED -> Problem.NOT_SYNCED
         ErrorCode.APP_UNAVAILABLE -> Problem.APP
         ErrorCode.NOT_CONFIRMED -> Problem.NOT_CONFIRMED
-        ErrorCode.COOLDOWN -> Problem.COOLDOWN
         ErrorCode.BUSY -> Problem.BUSY
         else -> Problem.APP
     }
