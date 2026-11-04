@@ -38,9 +38,9 @@ class DoorController(
         if (!screen.open()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
         var state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
         if (state == target) return Outcome(state)
-        if (coolingDown()) return Outcome(state, ErrorCode.COOLDOWN)
 
         repeat(timing.attempts) {
+            waitOutCooldown()
             state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
             if (state == target) return Outcome(state)
             screen.tapToggle()
@@ -51,9 +51,10 @@ class DoorController(
         return Outcome(state, ErrorCode.NOT_CONFIRMED)
     }
 
-    private fun coolingDown(): Boolean {
-        val last = lastActuation ?: return false
-        return clock() - last < timing.cooldownMs
+    private suspend fun waitOutCooldown() {
+        val last = lastActuation ?: return
+        val remaining = timing.cooldownMs - (clock() - last)
+        if (remaining > 0) delay(remaining)
     }
 
     private suspend fun synced(): DoorState? {

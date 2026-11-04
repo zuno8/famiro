@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FakeScreen(
     var state: ScreenState,
@@ -81,11 +82,22 @@ class DoorControllerTest {
     }
 
     @Test
-    fun secondActuationInsideCooldownIsRefused() = runTest {
+    fun secondActuationWaitsOutTheCooldown() = runTest {
         val screen = FakeScreen(ScreenState.LOCKED)
         val door = controller(screen)
         door.ensure(DoorState.UNLOCKED)
-        assertEquals(Outcome(DoorState.UNLOCKED, ErrorCode.COOLDOWN), door.ensure(DoorState.LOCKED))
-        assertEquals(1, screen.taps)
+        val firstTapAt = currentTime - 2_000
+        assertEquals(Outcome(DoorState.LOCKED), door.ensure(DoorState.LOCKED))
+        assertEquals(2, screen.taps)
+        assertTrue(currentTime - firstTapAt >= DoorTiming().cooldownMs)
+    }
+
+    @Test
+    fun retriesNeverTapInsideTheCooldown() = runTest {
+        val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 1)
+        val start = currentTime
+        assertEquals(Outcome(DoorState.LOCKED), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(2, screen.taps)
+        assertTrue(currentTime - start >= DoorTiming().cooldownMs)
     }
 }
