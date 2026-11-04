@@ -15,4 +15,5 @@
     <string name="error_pair">ハブで承認されませんでした</string>
     <string name="error_network">接続できません</string>
     <string name="refresh">更新</string>
+    <string name="pair_help">Famiro は、ドアの近くに置いた Android スマホ（MyEntrance 入り）で動く Famiro Hub と一緒に使います。ハブで「リモート端末」の ＋ をタップするとコードが表示されます。</string>
 </resources>

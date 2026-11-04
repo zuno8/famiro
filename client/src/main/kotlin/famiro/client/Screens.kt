@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
@@ -122,6 +123,14 @@ private fun PairScreen(state: UiState, onScan: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             PillButton(text = stringResource(R.string.scan), color = palette.accent, enabled = !state.busy, onClick = onScan, modifier = Modifier)
         }
+        Text(
+            text = stringResource(R.string.pair_help),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center,
+            color = palette.muted,
+            modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 20.dp),
+        )
         Spacer(Modifier.weight(1.4f))
     }
 }

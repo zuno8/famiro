@@ -17,4 +17,5 @@
     <string name="error_pair">Hub did not confirm</string>
     <string name="error_network">No connection</string>
     <string name="refresh">Refresh</string>
+    <string name="pair_help">Famiro works with Famiro Hub, an app on an Android phone kept near your door with MyEntrance. On the hub, open Remote devices and tap + to show the code.</string>
 </resources>
