@@ -25,13 +25,16 @@ import famiro.ui.FamiroTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
+    private enum class Gate { NONE, UNLOCK_LIST, UNLOCK_ADD, CHANGE }
+
     private var resumes by mutableIntStateOf(0)
-    private var checking by mutableStateOf(false)
-    private var admin by mutableStateOf(false)
+    private var unlocked by mutableStateOf(false)
     private var qr by mutableStateOf<Bitmap?>(null)
     private var phones by mutableStateOf<List<PairedClient>>(emptyList())
-    private var password by mutableStateOf(PasswordMode.NONE)
+    private var gate by mutableStateOf(Gate.NONE)
     private var passwordError by mutableStateOf<Int?>(null)
+    private var naming by mutableStateOf<PairedClient?>(null)
+    private val store by lazy { HubStore(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +48,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        closeAdmin()
+        lock()
         super.onStop()
     }
 
@@ -57,93 +60,131 @@ class MainActivity : ComponentActivity() {
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
         val door by MyEntranceService.lastDoor.collectAsState()
         resumes.let {}
-        val checks = Checks(
-            myEntrance = MyEntranceScreen.installed(this),
-            accessibility = service != null,
-            battery = unrestricted(),
-            relay = online,
-        )
-        if (admin) {
-            HubPhones(qr, phones, onRemove = ::remove, onDone = ::closeAdmin)
+
+        if (!store.hasAdminPassword()) {
+            FirstRun(passwordError) { first, second -> setPassword(first, second) }
+            return
+        }
+
+        if (unlocked) {
+            HubPhones(
+                phones = phones,
+                qr = qr,
+                onAdd = ::startAdding,
+                onRename = { naming = it },
+                onRemove = ::remove,
+                onPassword = { openGate(Gate.CHANGE) },
+                onDone = ::stopAdding,
+            )
         } else {
             HubHome(
-                checks = checks,
+                checks = Checks(
+                    myEntrance = MyEntranceScreen.installed(this),
+                    accessibility = service != null,
+                    battery = unrestricted(),
+                    relay = online,
+                ),
                 door = door,
-                checking = checking,
-                onCheck = ::checkDoor,
+                phoneCount = store.clients().size,
+                onPhones = { openGate(Gate.UNLOCK_LIST) },
+                onAdd = { openGate(Gate.UNLOCK_ADD) },
                 onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 onBattery = ::requestUnrestricted,
-                onPhones = ::askPassword,
             )
         }
-        if (password != PasswordMode.NONE) {
-            PasswordDialog(password, passwordError, onSubmit = ::submitPassword, onDismiss = ::dismissPassword)
+
+        if (gate != Gate.NONE) {
+            PasswordDialog(gate == Gate.CHANGE, passwordError, onSubmit = ::submitGate, onDismiss = ::closeGate)
         }
         val request = pending
-        if (request != null && admin && runtime != null) {
+        if (request != null && qr != null && runtime != null) {
             ConfirmPairing(
                 name = request.request.name,
                 onAdd = {
-                    runtime.confirm(request)
-                    closeAdmin()
+                    val added = runtime.confirm(request)
+                    stopAdding()
+                    refreshPhones()
+                    naming = added
                 },
-                onCancel = ::closeAdmin,
+                onCancel = ::stopAdding,
+            )
+        }
+        naming?.let { phone ->
+            NameDialog(
+                initial = phone.name,
+                onSave = { name ->
+                    runtime?.rename(phone, name)
+                    naming = null
+                    refreshPhones()
+                },
+                onDismiss = { naming = null },
             )
         }
     }
 
-    private fun checkDoor() {
-        val service = MyEntranceService.current ?: return
-        checking = true
-        service.checkStatus { checking = false }
-    }
-
-    private fun askPassword() {
-        val runtime = MyEntranceService.current?.runtime ?: return
+    private fun openGate(target: Gate) {
         passwordError = null
-        password = if (runtime.store.hasAdminPassword()) PasswordMode.ENTER else PasswordMode.CREATE
+        gate = target
     }
 
-    private fun submitPassword(first: String, second: String) {
-        val store = MyEntranceService.current?.runtime?.store ?: return dismissPassword()
-        if (password == PasswordMode.CREATE) {
-            if (first.length < MIN_PASSWORD || first != second) {
-                passwordError = R.string.password_mismatch
-                return
-            }
-            store.setAdminPassword(first)
-        } else if (!store.checkAdminPassword(first)) {
+    private fun closeGate() {
+        gate = Gate.NONE
+        passwordError = null
+    }
+
+    private fun setPassword(first: String, second: String): Boolean {
+        if (first.length < MIN_PASSWORD || first != second) {
+            passwordError = R.string.password_mismatch
+            return false
+        }
+        store.setAdminPassword(first)
+        passwordError = null
+        resumes++
+        return true
+    }
+
+    private fun submitGate(first: String, second: String) {
+        if (gate == Gate.CHANGE) {
+            if (setPassword(first, second)) closeGate()
+            return
+        }
+        if (!store.checkAdminPassword(first)) {
             passwordError = R.string.wrong_password
             return
         }
-        dismissPassword()
-        openAdmin()
+        val adding = gate == Gate.UNLOCK_ADD
+        closeGate()
+        unlocked = true
+        refreshPhones()
+        if (adding) startAdding()
     }
 
-    private fun dismissPassword() {
-        password = PasswordMode.NONE
-        passwordError = null
-    }
-
-    private fun openAdmin() {
+    private fun startAdding() {
         val runtime = MyEntranceService.current?.runtime ?: return
         qr = qrBitmap(runtime.openPairing(), QR_PIXELS)
-        phones = runtime.store.clients()
-        admin = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    private fun closeAdmin() {
+    private fun stopAdding() {
         MyEntranceService.current?.runtime?.closePairing()
-        admin = false
         qr = null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    private fun lock() {
+        stopAdding()
+        closeGate()
+        naming = null
+        unlocked = false
+    }
+
+    private fun refreshPhones() {
+        phones = store.clients()
+    }
+
     private fun remove(client: PairedClient) {
-        val runtime = MyEntranceService.current?.runtime ?: return
-        runtime.revoke(client)
-        phones = runtime.store.clients()
+        MyEntranceService.current?.runtime?.revoke(client)
+        refreshPhones()
     }
 
     @SuppressLint("BatteryLife")

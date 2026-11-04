@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 
 class MyEntranceService : AccessibilityService() {
     private val scope = CoroutineScope(
@@ -40,15 +39,6 @@ class MyEntranceService : AccessibilityService() {
         if (::runtime.isInitialized) runtime.stop()
         scope.cancel()
         super.onDestroy()
-    }
-
-    fun checkStatus(onDone: (Outcome) -> Unit) {
-        scope.launch {
-            val outcome = door.status()
-            Log.i(TAG, "status: $outcome")
-            record(outcome)
-            onDone(outcome)
-        }
     }
 
     private fun record(outcome: Outcome) {

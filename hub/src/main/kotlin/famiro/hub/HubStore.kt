@@ -26,25 +26,30 @@ class HubStore(context: Context) : SeqStore, Allowlist {
             ?: B64.encode(Crypto.randomBytes(Pairing.HOME_ID_BYTES)).also { prefs.edit().putString(KEY_HOME, it).apply() }
     }
 
-    @Synchronized
-    fun clients(): List<PairedClient> {
-        val array = JSONArray(prefs.getString(KEY_CLIENTS, "[]"))
-        return (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            PairedClient(o.getString("id"), B64.decode(o.getString("pub")), o.getString("name"))
-        }
-    }
+    fun clients(): List<PairedClient> = load(KEY_CLIENTS)
+
+    fun revoked(): List<PairedClient> = load(KEY_REVOKED)
+
+    fun revokedKey(clientId: String): ByteArray? = revoked().firstOrNull { it.clientId == clientId }?.publicKey
 
     fun client(clientId: String): PairedClient? = clients().firstOrNull { it.clientId == clientId }
 
     @Synchronized
     fun addClient(client: PairedClient) {
-        saveClients(clients().filterNot { it.clientId == client.clientId } + client)
+        write(KEY_CLIENTS, clients().filterNot { it.clientId == client.clientId } + client)
+        write(KEY_REVOKED, revoked().filterNot { it.clientId == client.clientId })
+    }
+
+    @Synchronized
+    fun renameClient(clientId: String, name: String) {
+        write(KEY_CLIENTS, clients().map { if (it.clientId == clientId) PairedClient(it.clientId, it.publicKey, name) else it })
     }
 
     @Synchronized
     fun removeClient(clientId: String) {
-        saveClients(clients().filterNot { it.clientId == clientId })
+        val removed = clients().filter { it.clientId == clientId }
+        write(KEY_CLIENTS, clients().filterNot { it.clientId == clientId })
+        write(KEY_REVOKED, (revoked().filterNot { it.clientId == clientId } + removed).takeLast(REVOKED_MAX))
         prefs.edit().remove(seqKey(clientId)).apply()
     }
 
@@ -69,7 +74,17 @@ class HubStore(context: Context) : SeqStore, Allowlist {
         return Crypto.constantTimeEquals(hash(password, B64.decode(salt)), B64.decode(expected))
     }
 
-    private fun saveClients(clients: List<PairedClient>) {
+    @Synchronized
+    private fun load(key: String): List<PairedClient> {
+        val array = JSONArray(prefs.getString(key, "[]"))
+        return (0 until array.length()).map { i ->
+            val o = array.getJSONObject(i)
+            PairedClient(o.getString("id"), B64.decode(o.getString("pub")), o.getString("name"))
+        }
+    }
+
+    @Synchronized
+    private fun write(key: String, clients: List<PairedClient>) {
         val array = JSONArray()
         clients.forEach {
             array.put(
@@ -79,7 +94,7 @@ class HubStore(context: Context) : SeqStore, Allowlist {
                     .put("name", it.name),
             )
         }
-        prefs.edit().putString(KEY_CLIENTS, array.toString()).commit()
+        prefs.edit().putString(key, array.toString()).commit()
     }
 
     private fun hash(password: String, salt: ByteArray): ByteArray {
@@ -93,6 +108,8 @@ class HubStore(context: Context) : SeqStore, Allowlist {
         private const val KEY_PRIVATE = "hub.private"
         private const val KEY_HOME = "hub.home"
         private const val KEY_CLIENTS = "clients"
+        private const val KEY_REVOKED = "revoked"
+        private const val REVOKED_MAX = 20
         private const val KEY_ADMIN = "admin"
         private const val PBKDF2_ROUNDS = 120_000
     }

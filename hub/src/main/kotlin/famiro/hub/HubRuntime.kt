@@ -37,7 +37,7 @@ class HubRuntime(
     val store = HubStore(context)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
-    private val handler = CommandHandler(store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome)
+    private val handler = CommandHandler(store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey)
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private var relay: Relay? = null
 
@@ -70,23 +70,27 @@ class HubRuntime(
         _pending.value = null
     }
 
-    fun confirm(pairing: PendingPairing) {
+    fun confirm(pairing: PendingPairing): PairedClient? {
         window.close()
         _pending.value = null
         val client = try {
             pairing.request.toClient()
         } catch (e: ProtocolException) {
-            return
+            return null
         }
         store.addClient(client)
-        val relay = relay ?: return
+        val relay = relay ?: return client
         listenTo(relay, client.clientId)
         scope.launch { relay.reply(client.clientId, encode(pairingAck(store.keyPair, store.homeId, client, clock()))) }
+        return client
+    }
+
+    fun rename(client: PairedClient, name: String) {
+        store.renameClient(client.clientId, name)
     }
 
     fun revoke(client: PairedClient) {
         store.removeClient(client.clientId)
-        listeners.remove(client.clientId)?.remove()
         scope.launch { relay?.clear(client.clientId) }
     }
 
@@ -97,7 +101,7 @@ class HubRuntime(
         val relay = Relay(FirebaseFirestore.getInstance(app, BuildConfig.FIRESTORE_DATABASE), store.homeId)
         this.relay = relay
         listeners[PAIRING] = relay.onPairing(::onPairing)
-        store.clients().forEach { listenTo(relay, it.clientId) }
+        (store.clients() + store.revoked()).forEach { listenTo(relay, it.clientId) }
         _online.value = true
         Log.i(TAG, "relay online")
     }
