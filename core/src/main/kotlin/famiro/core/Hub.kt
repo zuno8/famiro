@@ -14,6 +14,7 @@ class CommandHandler(
     private val replay: ReplayGuard,
     private val door: DoorController,
     private val clock: () -> Long,
+    private val onOutcome: (Outcome) -> Unit = {},
 ) {
     private val running = Mutex()
 
@@ -25,7 +26,7 @@ class CommandHandler(
 
         val outcome = if (running.tryLock()) {
             try {
-                run(command.op)
+                run(command.op).also(onOutcome)
             } finally {
                 running.unlock()
             }

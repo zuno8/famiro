@@ -14,6 +14,8 @@ class CommandHandlerTest {
     private val paired = mutableMapOf(Crypto.clientId(client.publicKey) to client.publicKey)
     private val clientChannel = Channel.forClient(client, homeId, hub.publicKey)
 
+    private val outcomes = mutableListOf<Outcome>()
+
     private fun TestScope.handler(screen: FakeScreen) = CommandHandler(
         hub = hub,
         homeId = homeId,
@@ -21,6 +23,7 @@ class CommandHandlerTest {
         replay = ReplayGuard(MemorySeqStore()),
         door = DoorController(screen, { currentTime }),
         clock = { currentTime },
+        onOutcome = outcomes::add,
     )
 
     private fun TestScope.command(op: Op, seq: Long, channel: Channel = clientChannel): Envelope =
@@ -75,5 +78,17 @@ class CommandHandlerTest {
     fun garbageIsDropped() = runTest {
         val envelope = clientChannel.seal(Direction.C2H, "not json".toByteArray())
         assertNull(handler(FakeScreen(ScreenState.LOCKED)).handle(envelope))
+    }
+
+    @Test
+    fun outcomesAreReportedToTheHub() = runTest {
+        handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.UNLOCK, 1))
+        assertEquals(listOf(Outcome(DoorState.UNLOCKED)), outcomes)
+    }
+
+    @Test
+    fun droppedCommandsReportNothing() = runTest {
+        handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.UNLOCK, 1, Channel.forClient(KeyPair.generate(), homeId, hub.publicKey)))
+        assertEquals(emptyList(), outcomes)
     }
 }
