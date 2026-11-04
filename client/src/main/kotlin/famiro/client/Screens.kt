@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -18,6 +20,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -62,61 +65,80 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
         DoorState.UNKNOWN -> palette.unknown
     }
     val color by animateColorAsState(target, label = "door")
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val action = if (state.door == DoorState.LOCKED) R.string.unlock else R.string.lock
+    val actionColor = if (state.door == DoorState.LOCKED) palette.unlocked else palette.locked
+    Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
-        Dial(color = color, busy = state.busy, onClick = null) {
-            Icon(
-                painter = painterResource(if (state.door == DoorState.UNLOCKED) UiR.drawable.ic_lock_open else UiR.drawable.ic_lock),
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(88.dp),
+        Panel {
+            Dial(color = color, busy = state.busy, size = 168.dp, onClick = null) {
+                Icon(
+                    painter = painterResource(if (state.door == DoorState.UNLOCKED) UiR.drawable.ic_lock_open else UiR.drawable.ic_lock),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(64.dp),
+                )
+            }
+            Text(
+                text = stringResource(
+                    when (state.door) {
+                        DoorState.LOCKED -> R.string.locked
+                        DoorState.UNLOCKED -> R.string.unlocked
+                        DoorState.UNKNOWN -> R.string.unknown
+                    },
+                ),
+                fontSize = 28.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.height(38.dp),
+            )
+            StatusLine(state)
+            Spacer(Modifier.height(12.dp))
+            RefreshButton(enabled = !state.busy, onClick = onRefresh)
+            Spacer(Modifier.height(20.dp))
+            PillButton(
+                text = stringResource(action),
+                color = actionColor,
+                enabled = !state.busy && state.door != DoorState.UNKNOWN,
+                onClick = onToggle,
+                modifier = Modifier,
             )
         }
-        Spacer(Modifier.height(36.dp))
-        Text(
-            text = stringResource(
-                when (state.door) {
-                    DoorState.LOCKED -> R.string.locked
-                    DoorState.UNLOCKED -> R.string.unlocked
-                    DoorState.UNKNOWN -> R.string.unknown
-                },
-            ),
-            fontSize = 34.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.height(46.dp),
-        )
-        StatusLine(state)
-        Spacer(Modifier.height(16.dp))
-        RefreshButton(enabled = !state.busy, onClick = onRefresh)
-        Spacer(Modifier.weight(1f))
-        val action = if (state.door == DoorState.LOCKED) R.string.unlock else R.string.lock
-        val actionColor = if (state.door == DoorState.LOCKED) palette.unlocked else palette.locked
-        PillButton(
-            text = stringResource(action),
-            color = actionColor,
-            enabled = !state.busy && state.door != DoorState.UNKNOWN,
-            onClick = onToggle,
-        )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.weight(1.4f))
     }
 }
 
 @Composable
 private fun PairScreen(state: UiState, onScan: () -> Unit) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
-        Dial(color = palette.accent, busy = state.busy, size = 200.dp, onClick = null) {
-            Icon(painterResource(UiR.drawable.ic_qr), contentDescription = null, tint = palette.accent, modifier = Modifier.size(72.dp))
+        Panel {
+            Dial(color = palette.accent, busy = state.busy, size = 168.dp, onClick = null) {
+                Icon(painterResource(UiR.drawable.ic_qr), contentDescription = null, tint = palette.accent, modifier = Modifier.size(64.dp))
+            }
+            StatusLine(state)
+            Spacer(Modifier.height(20.dp))
+            PillButton(text = stringResource(R.string.scan), color = palette.accent, enabled = !state.busy, onClick = onScan, modifier = Modifier)
         }
-        Spacer(Modifier.height(36.dp))
-        StatusLine(state)
-        Spacer(Modifier.weight(1f))
-        PillButton(text = stringResource(R.string.scan), color = palette.accent, enabled = !state.busy, onClick = onScan)
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.weight(1.4f))
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .padding(horizontal = 24.dp)
+            .fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) { content() }
     }
 }
 

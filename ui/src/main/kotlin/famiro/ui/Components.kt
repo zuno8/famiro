@@ -59,7 +59,13 @@ fun TopBar(title: String, actions: @Composable () -> Unit = {}) {
 }
 
 @Composable
-fun PillButton(text: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
+fun PillButton(
+    text: String,
+    color: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.padding(horizontal = 32.dp),
+) {
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -70,8 +76,7 @@ fun PillButton(text: String, color: Color, enabled: Boolean, onClick: () -> Unit
             disabledContainerColor = color.copy(alpha = 0.35f),
             disabledContentColor = Color.White.copy(alpha = 0.8f),
         ),
-        modifier = Modifier
-            .padding(horizontal = 32.dp)
+        modifier = modifier
             .fillMaxWidth()
             .height(64.dp),
     ) {
