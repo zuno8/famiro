@@ -9,7 +9,8 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 | Module | What |
 |---|---|
 | `core/` | Kotlin/JVM: crypto, envelopes, pairing, replay guard, the door controller |
-| `hub/` | Android hub app: Accessibility driver for MyEntrance, Firestore relay, pairing |
+| `hub/` | Android hub app: Accessibility driver for MyEntrance, Firestore mailbox, status and pairing screens |
+| `ui/` | Shared Compose theme, components and icons for both apps |
 | `client/` | Android client app: pair by scanning the hub's QR (or a `famiro://pair` link), then lock / unlock |
 | `cli/` | Command-line client: pair from the hub's QR, then status / lock / unlock |
 | `firestore/` | Security rules for the `famiro` database, with emulator tests |
