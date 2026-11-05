@@ -98,7 +98,11 @@ class MainActivity : ComponentActivity() {
 
         if (gate != Gate.NONE) {
             PasswordDialog(
-                mode = if (gate == Gate.CHANGE) PasswordMode.CHANGE else PasswordMode.ENTER,
+                mode = when {
+                    gate != Gate.CHANGE -> PasswordMode.ENTER
+                    AdminSession.trusted() -> PasswordMode.CHANGE_TRUSTED
+                    else -> PasswordMode.CHANGE
+                },
                 error = passwordError,
                 onSubmit = ::submitGate,
                 onDismiss = ::closeGate,
@@ -142,7 +146,14 @@ class MainActivity : ComponentActivity() {
 
     private fun openGate(target: Gate) {
         passwordError = null
+        if (target != Gate.CHANGE && AdminSession.trusted()) return enter(target)
         gate = target
+    }
+
+    private fun enter(target: Gate) {
+        unlocked = true
+        refreshDevices()
+        if (target == Gate.ADD) startAdding()
     }
 
     private fun closeGate() {
@@ -156,25 +167,26 @@ class MainActivity : ComponentActivity() {
             return false
         }
         store.setAdminPassword(first)
+        AdminSession.confirm()
         passwordError = null
         resumes++
         return true
     }
 
     private fun submitGate(current: String, fresh: String, repeat: String) {
-        if (!store.checkAdminPassword(current)) {
+        val target = gate
+        val trustedChange = target == Gate.CHANGE && AdminSession.trusted()
+        if (!trustedChange && !store.checkAdminPassword(current)) {
             passwordError = R.string.wrong_password
             return
         }
-        val target = gate
         if (target == Gate.CHANGE) {
             if (setPassword(fresh, repeat)) closeGate()
             return
         }
+        AdminSession.confirm()
         closeGate()
-        unlocked = true
-        refreshDevices()
-        if (target == Gate.ADD) startAdding()
+        enter(target)
     }
 
     private fun startAdding() {

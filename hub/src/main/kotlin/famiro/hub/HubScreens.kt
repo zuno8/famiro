@@ -349,7 +349,7 @@ private fun IconBadge(icon: Int, color: Color, size: androidx.compose.ui.unit.Dp
     }
 }
 
-enum class PasswordMode { ENTER, CHANGE }
+enum class PasswordMode { ENTER, CHANGE, CHANGE_TRUSTED }
 
 @Composable
 fun PasswordDialog(mode: PasswordMode, error: Int?, onSubmit: (current: String, new: String, repeat: String) -> Unit, onDismiss: () -> Unit) {
@@ -360,9 +360,11 @@ fun PasswordDialog(mode: PasswordMode, error: Int?, onSubmit: (current: String, 
         onDismissRequest = onDismiss,
         text = {
             Column {
-                PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
-                if (mode == PasswordMode.CHANGE) {
-                    Spacer(Modifier.height(8.dp))
+                if (mode != PasswordMode.CHANGE_TRUSTED) {
+                    PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
+                }
+                if (mode != PasswordMode.ENTER) {
+                    if (mode == PasswordMode.CHANGE) Spacer(Modifier.height(8.dp))
                     PasswordField(fresh, R.string.new_password) { fresh = it }
                     Spacer(Modifier.height(8.dp))
                     PasswordField(repeat, R.string.repeat_password) { repeat = it }
