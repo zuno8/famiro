@@ -47,12 +47,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
 import famiro.core.ErrorCode
 import famiro.core.PairedClient
+import famiro.ui.FamiroDialog
 import famiro.ui.LocalPalette
 import famiro.ui.PillButton
 import famiro.ui.TopBar
@@ -74,7 +76,7 @@ fun HubFrame(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun FirstRun(error: Int?, onSubmit: (String, String) -> Unit) {
+fun FirstRun(error: Int?, busy: Boolean, onSubmit: (String, String) -> Unit) {
     val palette = LocalPalette.current
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
@@ -90,7 +92,7 @@ fun FirstRun(error: Int?, onSubmit: (String, String) -> Unit) {
         PasswordField(second, R.string.repeat_password) { second = it }
         ErrorLine(error)
         Spacer(Modifier.weight(1f))
-        PillButton(stringResource(R.string.continue_), palette.accent, enabled = first.isNotEmpty(), onClick = { onSubmit(first, second) })
+        PillButton(stringResource(R.string.continue_), palette.accent, enabled = first.isNotEmpty() && !busy, onClick = { onSubmit(first, second) })
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -352,13 +354,23 @@ private fun IconBadge(icon: Int, color: Color, size: androidx.compose.ui.unit.Dp
 enum class PasswordMode { ENTER, CHANGE, CHANGE_TRUSTED }
 
 @Composable
-fun PasswordDialog(mode: PasswordMode, error: Int?, onSubmit: (current: String, new: String, repeat: String) -> Unit, onDismiss: () -> Unit) {
+fun PasswordDialog(
+    mode: PasswordMode,
+    error: Int?,
+    busy: Boolean,
+    onSubmit: (current: String, new: String, repeat: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var current by remember(mode) { mutableStateOf("") }
     var fresh by remember(mode) { mutableStateOf("") }
     var repeat by remember(mode) { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = {
+    FamiroDialog(
+        onDismiss = onDismiss,
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = !busy) { Text(stringResource(R.string.ok)) }
+        },
+    ) {
             Column {
                 if (mode != PasswordMode.CHANGE_TRUSTED) {
                     PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
@@ -371,10 +383,7 @@ fun PasswordDialog(mode: PasswordMode, error: Int?, onSubmit: (current: String, 
                 }
                 ErrorLine(error)
             }
-        },
-        confirmButton = { TextButton(onClick = { onSubmit(current, fresh, repeat) }) { Text(stringResource(R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    }
 }
 
 @Composable
@@ -430,13 +439,23 @@ fun ConfirmPairing(suggested: String, onAdd: (String) -> Unit, onCancel: () -> U
 
 @Composable
 private fun PasswordField(value: String, label: Int, onChange: (String) -> Unit) {
+    var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(label)) },
         singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    painterResource(if (visible) UiR.drawable.ic_visibility_off else UiR.drawable.ic_visibility),
+                    contentDescription = null,
+                    tint = LocalPalette.current.muted,
+                )
+            }
+        },
         shape = RoundedCornerShape(14.dp),
     )
 }
@@ -446,10 +465,11 @@ private fun ErrorLine(error: Int?) {
     Text(
         text = error?.let { stringResource(it) } ?: "",
         color = LocalPalette.current.danger,
-        fontSize = 14.sp,
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
         modifier = Modifier
-            .padding(top = 8.dp)
-            .height(20.dp),
+            .padding(top = 4.dp, start = 4.dp)
+            .height(16.dp),
     )
 }
 

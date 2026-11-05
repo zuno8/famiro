@@ -7,6 +7,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.window.Dialog
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -130,4 +134,20 @@ private fun DrawScope.ring(color: Color, angle: Float?) {
         size = Size(size.width - stroke, size.height - stroke),
         style = Stroke(stroke, cap = StrokeCap.Round),
     )
+}
+
+@Composable
+fun FamiroDialog(
+    onDismiss: () -> Unit,
+    buttons: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 24.dp, bottom = 8.dp)) {
+                Box(Modifier.padding(end = 12.dp)) { content() }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) { buttons() }
+            }
+        }
+    }
 }
