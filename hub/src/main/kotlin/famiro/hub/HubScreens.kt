@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -158,9 +159,9 @@ private fun StatusRow(label: Int, hint: Int, ok: Boolean, onFix: (() -> Unit)?) 
     Row(
         Modifier
             .fillMaxWidth()
-            .height(68.dp)
+            .heightIn(min = 68.dp)
             .clickable(enabled = actionable) { onFix?.invoke() }
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -172,7 +173,7 @@ private fun StatusRow(label: Int, hint: Int, ok: Boolean, onFix: (() -> Unit)?) 
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Text(stringResource(hint), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = palette.muted)
+            Text(stringResource(hint), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
         }
         Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterEnd) {
             if (actionable) Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
