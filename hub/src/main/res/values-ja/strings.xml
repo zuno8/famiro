@@ -31,7 +31,7 @@
     <string name="error_other">確認できませんでした</string>
     <string name="status">状態</string>
     <string name="change_password">パスワードを変更</string>
-    <string name="myentrance_hint">インストールして、ドアに登録済み</string>
+    <string name="myentrance_hint">ドアに登録済み。MyEntrance が錠と通信できる場所に置いてください。</string>
     <string name="accessibility_hint">ハブが MyEntrance を操作するため</string>
     <string name="battery_hint">バックグラウンドで動き続けるために必要</string>
     <string name="relay_hint">リモート端末とつながっています</string>
