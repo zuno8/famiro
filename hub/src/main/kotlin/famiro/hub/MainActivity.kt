@@ -16,19 +16,25 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import famiro.core.PairedClient
 import famiro.ui.FamiroTheme
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private enum class Gate { NONE, LIST, ADD, CHANGE }
 
-    private var resumes by mutableIntStateOf(0)
+    private data class Env(val hasPassword: Boolean, val myEntrance: Boolean, val battery: Boolean, val deviceCount: Int)
+
+    private var env by mutableStateOf<Env?>(null)
+    private var working by mutableStateOf(false)
     private var unlocked by mutableStateOf(false)
     private var qr by mutableStateOf<Bitmap?>(null)
     private var devices by mutableStateOf<List<PairedClient>>(emptyList())
@@ -46,7 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        resumes++
+        refreshEnv()
     }
 
     override fun onStop() {
@@ -61,10 +67,10 @@ class MainActivity : ComponentActivity() {
         val online by (runtime?.online ?: OFFLINE).collectAsState()
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
         val door by MyEntranceService.lastDoor.collectAsState()
-        resumes.let {}
+        val env = env ?: return
 
-        if (!store.hasAdminPassword()) {
-            FirstRun(passwordError) { first, second -> setPassword(first, second) }
+        if (!env.hasPassword) {
+            FirstRun(passwordError, working, ::setPassword)
             return
         }
 
@@ -79,17 +85,16 @@ class MainActivity : ComponentActivity() {
                 onBack = ::lock,
             )
         } else {
-            val count = store.clients().size
             HubHome(
                 checks = Checks(
-                    myEntrance = MyEntranceScreen.installed(this),
+                    myEntrance = env.myEntrance,
                     accessibility = service != null,
-                    battery = unrestricted(),
+                    battery = env.battery,
                     relay = online,
                 ),
                 door = door,
-                deviceCount = count,
-                onDevices = { openGate(if (count == 0) Gate.ADD else Gate.LIST) },
+                deviceCount = env.deviceCount,
+                onDevices = { openGate(if (env.deviceCount == 0) Gate.ADD else Gate.LIST) },
                 onPassword = { openGate(Gate.CHANGE) },
                 onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 onBattery = ::requestUnrestricted,
@@ -104,6 +109,7 @@ class MainActivity : ComponentActivity() {
                     else -> PasswordMode.CHANGE
                 },
                 error = passwordError,
+                busy = working,
                 onSubmit = ::submitGate,
                 onDismiss = ::closeGate,
             )
@@ -161,38 +167,61 @@ class MainActivity : ComponentActivity() {
         passwordError = null
     }
 
-    private fun setPassword(first: String, second: String): Boolean {
+    private fun setPassword(first: String, second: String) {
         if (first.length < MIN_PASSWORD || first != second) {
             passwordError = R.string.password_mismatch
-            return false
+            return
         }
-        store.setAdminPassword(first)
-        AdminSession.confirm()
-        passwordError = null
-        resumes++
-        return true
+        work {
+            withContext(Dispatchers.Default) { store.setAdminPassword(first) }
+            AdminSession.confirm()
+            passwordError = null
+            refreshEnv()
+        }
     }
 
     private fun submitGate(current: String, fresh: String, repeat: String) {
         val target = gate
         val trustedChange = target == Gate.CHANGE && AdminSession.trusted()
-        if (!trustedChange && !store.checkAdminPassword(current)) {
-            passwordError = R.string.wrong_password
-            return
+        work {
+            val ok = trustedChange || withContext(Dispatchers.Default) { store.checkAdminPassword(current) }
+            if (!ok) {
+                passwordError = R.string.wrong_password
+                return@work
+            }
+            if (target == Gate.CHANGE) {
+                if (fresh.length < MIN_PASSWORD || fresh != repeat) {
+                    passwordError = R.string.password_mismatch
+                    return@work
+                }
+                withContext(Dispatchers.Default) { store.setAdminPassword(fresh) }
+                AdminSession.confirm()
+                closeGate()
+                return@work
+            }
+            AdminSession.confirm()
+            closeGate()
+            enter(target)
         }
-        if (target == Gate.CHANGE) {
-            if (setPassword(fresh, repeat)) closeGate()
-            return
+    }
+
+    private fun work(block: suspend () -> Unit) {
+        if (working) return
+        working = true
+        lifecycleScope.launch {
+            try {
+                block()
+            } finally {
+                working = false
+            }
         }
-        AdminSession.confirm()
-        closeGate()
-        enter(target)
     }
 
     private fun startAdding() {
         val runtime = MyEntranceService.current?.runtime ?: return
-        qr = qrBitmap(runtime.openPairing(), QR_PIXELS)
+        val code = runtime.openPairing()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        lifecycleScope.launch { qr = withContext(Dispatchers.Default) { qrBitmap(code, QR_PIXELS) } }
     }
 
     private fun stopAdding() {
@@ -211,6 +240,16 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshDevices() {
         devices = store.clients()
+        refreshEnv()
+    }
+
+    private fun refreshEnv() {
+        env = Env(
+            hasPassword = store.hasAdminPassword(),
+            myEntrance = MyEntranceScreen.installed(this),
+            battery = unrestricted(),
+            deviceCount = store.clients().size,
+        )
     }
 
     private fun remove(client: PairedClient) {
