@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -315,8 +316,12 @@ private fun PhoneRow(phone: PairedClient, onRename: (PairedClient) -> Unit, onRe
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        Icon(painterResource(UiR.drawable.ic_edit), contentDescription = stringResource(R.string.name), tint = palette.muted, modifier = Modifier.size(18.dp))
-        TextButton(onClick = { onRemove(phone) }) { Text(stringResource(R.string.remove), color = palette.danger) }
+        IconButton(onClick = { onRename(phone) }) {
+            Icon(painterResource(UiR.drawable.ic_edit), contentDescription = stringResource(R.string.name), tint = palette.muted, modifier = Modifier.size(20.dp))
+        }
+        IconButton(onClick = { onRemove(phone) }) {
+            Icon(painterResource(UiR.drawable.ic_delete), contentDescription = stringResource(R.string.remove), tint = palette.danger, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -388,6 +393,16 @@ fun NameDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
             TextButton(onClick = { onSave(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+fun ConfirmRemove(name: String, onRemove: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        text = { Text(stringResource(R.string.confirm_remove, name), fontSize = 18.sp) },
+        confirmButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.remove), color = LocalPalette.current.danger) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

@@ -35,4 +35,5 @@
     <string name="accessibility_hint">ハブが MyEntrance を操作するため</string>
     <string name="battery_hint">バックグラウンドで動き続けるために必要</string>
     <string name="relay_hint">リモート端末とつながっています</string>
+    <string name="confirm_remove">%1$s を解除しますか？</string>
 </resources>

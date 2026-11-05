@@ -39,4 +39,5 @@
     <string name="accessibility_hint">Lets the hub use MyEntrance</string>
     <string name="battery_hint">Keeps the hub working in the background</string>
     <string name="relay_hint">Online for remote devices</string>
+    <string name="confirm_remove">Remove %1$s?</string>
 </resources>

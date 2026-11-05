@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private var gate by mutableStateOf(Gate.NONE)
     private var passwordError by mutableStateOf<Int?>(null)
     private var naming by mutableStateOf<PairedClient?>(null)
+    private var removing by mutableStateOf<PairedClient?>(null)
     private val store by lazy { HubStore(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 canAdd = online,
                 onAdd = ::startAdding,
                 onRename = { naming = it },
-                onRemove = ::remove,
+                onRemove = { removing = it },
                 onBack = ::lock,
             )
         } else {
@@ -114,6 +115,16 @@ class MainActivity : ComponentActivity() {
                     refreshDevices()
                 },
                 onCancel = ::stopAdding,
+            )
+        }
+        removing?.let { device ->
+            ConfirmRemove(
+                name = device.name,
+                onRemove = {
+                    remove(device)
+                    removing = null
+                },
+                onCancel = { removing = null },
             )
         }
         naming?.let { device ->
@@ -182,6 +193,7 @@ class MainActivity : ComponentActivity() {
         stopAdding()
         closeGate()
         naming = null
+        removing = null
         unlocked = false
     }
 
