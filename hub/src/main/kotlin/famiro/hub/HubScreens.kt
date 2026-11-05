@@ -221,9 +221,9 @@ private fun DoorStrip(door: DoorView) {
 private fun DevicesCard(count: Int, onClick: () -> Unit) {
     val palette = LocalPalette.current
     Card(Modifier.clickable(onClick = onClick)) {
-        Row(Modifier.padding(horizontal = 20.dp).height(128.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(UiR.drawable.ic_phone, palette.accent, 64.dp)
-            Spacer(Modifier.width(18.dp))
+        Row(Modifier.padding(horizontal = 20.dp).height(104.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(UiR.drawable.ic_phone, palette.accent, 40.dp)
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.devices), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(4.dp))
@@ -392,11 +392,21 @@ fun NameDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit)
 }
 
 @Composable
-fun ConfirmPairing(name: String, onAdd: () -> Unit, onCancel: () -> Unit) {
+fun ConfirmPairing(suggested: String, onAdd: (String) -> Unit, onCancel: () -> Unit) {
+    var name by remember(suggested) { mutableStateOf(suggested.take(NAME_MAX)) }
     AlertDialog(
         onDismissRequest = {},
-        text = { Text(stringResource(R.string.confirm_add, name), fontSize = 18.sp) },
-        confirmButton = { TextButton(onClick = onAdd) { Text(stringResource(R.string.add)) } },
+        title = { Text(stringResource(R.string.confirm_add)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(NAME_MAX) },
+                label = { Text(stringResource(R.string.name)) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onAdd(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.add)) } },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
     )
 }
