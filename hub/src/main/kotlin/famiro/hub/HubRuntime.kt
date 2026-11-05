@@ -70,11 +70,11 @@ class HubRuntime(
         _pending.value = null
     }
 
-    fun confirm(pairing: PendingPairing): PairedClient? {
+    fun confirm(pairing: PendingPairing, name: String): PairedClient? {
         window.close()
         _pending.value = null
         val client = try {
-            pairing.request.toClient()
+            pairing.request.toClient().let { PairedClient(it.clientId, it.publicKey, name) }
         } catch (e: ProtocolException) {
             return null
         }

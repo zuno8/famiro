@@ -25,13 +25,13 @@
     <string name="repeat_password">もう一度入力</string>
     <string name="wrong_password">パスワードが違います</string>
     <string name="password_mismatch">6文字以上で、2回同じものを入力してください</string>
-    <string name="confirm_add">%1$s を追加しますか？</string>
+    <string name="confirm_add">この端末を追加しますか？</string>
     <string name="error_not_synced">錠と通信できません</string>
     <string name="error_app">MyEntrance の準備ができていません</string>
     <string name="error_other">確認できませんでした</string>
     <string name="status">状態</string>
     <string name="change_password">パスワードを変更</string>
-    <string name="myentrance_hint">ドアに登録済み。MyEntrance が錠と通信できる場所に置いてください。</string>
+    <string name="myentrance_hint">登録済みで、このスマホを錠と通信できる場所に</string>
     <string name="accessibility_hint">ハブが MyEntrance を操作するため</string>
     <string name="battery_hint">バックグラウンドで動き続けるために必要</string>
     <string name="relay_hint">リモート端末とつながっています</string>

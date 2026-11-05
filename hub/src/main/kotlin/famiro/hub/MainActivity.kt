@@ -107,12 +107,11 @@ class MainActivity : ComponentActivity() {
         val request = pending
         if (request != null && qr != null && runtime != null) {
             ConfirmPairing(
-                name = request.request.name,
-                onAdd = {
-                    val added = runtime.confirm(request)
+                suggested = request.request.name,
+                onAdd = { name ->
+                    runtime.confirm(request, name)
                     stopAdding()
                     refreshDevices()
-                    naming = added
                 },
                 onCancel = ::stopAdding,
             )

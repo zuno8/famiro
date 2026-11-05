@@ -1,6 +1,7 @@
 package famiro.hub
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -42,6 +43,7 @@ class MyEntranceService : AccessibilityService() {
     }
 
     private fun record(outcome: Outcome) {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         lastDoor.value = DoorView(
             state = if (outcome.state == DoorState.UNKNOWN) lastDoor.value.state else outcome.state,
             error = outcome.error,
