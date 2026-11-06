@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
                     onScan = ::scan,
                     onToggle = controller::toggle,
                     onRefresh = controller::refresh,
+                    onAnswerReset = controller::answerReset,
                 )
             }
         }
@@ -39,7 +40,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        controller.foreground()
         controller.refresh()
+    }
+
+    override fun onPause() {
+        controller.background()
+        super.onPause()
     }
 
     private fun handle(intent: Intent?) {

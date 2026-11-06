@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import famiro.ui.FamiroDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -46,6 +48,7 @@ fun FamiroScreen(
     onScan: () -> Unit,
     onToggle: () -> Unit,
     onRefresh: () -> Unit,
+    onAnswerReset: (Boolean) -> Unit,
 ) {
     Box(
         Modifier
@@ -54,6 +57,7 @@ fun FamiroScreen(
             .safeDrawingPadding(),
     ) {
         if (state.paired) DoorScreen(state, onToggle, onRefresh) else PairScreen(state, onScan)
+        state.reset?.let { ResetPrompt(it.code, onAnswerReset) }
     }
 }
 
@@ -185,8 +189,31 @@ private fun StatusLine(state: UiState) {
     )
 }
 
+@Composable
+private fun ResetPrompt(code: String, onAnswer: (Boolean) -> Unit) {
+    val palette = LocalPalette.current
+    FamiroDialog(
+        onDismiss = {},
+        buttons = {
+            TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.decline), color = palette.danger) }
+            TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.approve)) }
+        },
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reset_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.reset_body), fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(16.dp))
+            Text(code, fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp, color = palette.accent)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
 @StringRes
 private fun problemText(problem: Problem): Int = when (problem) {
+    Problem.REQUEST_ENDED -> R.string.error_request_ended
+    Problem.REVOKED -> R.string.error_revoked
     Problem.OFFLINE -> R.string.error_offline
     Problem.NOT_SYNCED -> R.string.error_not_synced
     Problem.APP -> R.string.error_app

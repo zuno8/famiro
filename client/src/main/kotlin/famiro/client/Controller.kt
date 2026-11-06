@@ -12,15 +12,17 @@ import famiro.core.Mailbox
 import famiro.core.Op
 import famiro.core.PairingOffer
 import famiro.core.Reply
+import famiro.core.ResetRequest
 import famiro.core.ResultCode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Problem { OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
+enum class Problem { REQUEST_ENDED, REVOKED, OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
 
 data class UiState(
     val paired: Boolean,
@@ -28,6 +30,7 @@ data class UiState(
     val busy: Boolean = false,
     val problem: Problem? = null,
     val updatedAt: Long? = null,
+    val reset: ResetRequest? = null,
 )
 
 class Controller(private val context: Context, private val scope: CoroutineScope) {
@@ -38,7 +41,35 @@ class Controller(private val context: Context, private val scope: CoroutineScope
     private val _state = MutableStateFlow(UiState(paired = paired != null))
     val state: StateFlow<UiState> = _state
 
+    private var watcher: Job? = null
+
     fun refresh() = run(Op.STATUS)
+
+    fun foreground() {
+        val current = paired ?: return
+        watcher?.cancel()
+        watcher = scope.launch {
+            val session = current.session()
+            try {
+                mailbox.watch(session.requestId).collect { text ->
+                    session.resetRequest(text, System.currentTimeMillis())?.let { request -> _state.update { it.copy(reset = request) } }
+                }
+            } catch (e: FirebaseException) {
+                watcher = null
+            }
+        }
+    }
+
+    fun background() {
+        watcher?.cancel()
+        watcher = null
+    }
+
+    fun answerReset(approve: Boolean) {
+        val request = _state.value.reset ?: return
+        _state.update { it.copy(reset = null) }
+        run(if (approve) Op.APPROVE_RESET else Op.DECLINE_RESET, request.ref)
+    }
 
     fun toggle() {
         when (_state.value.door) {
@@ -70,23 +101,25 @@ class Controller(private val context: Context, private val scope: CoroutineScope
             store.save(fresh)
             paired = fresh
             _state.value = UiState(paired = true)
+            foreground()
             refresh()
         }
     }
 
     private fun forget() {
+        background()
         store.forget()
         paired = null
-        _state.value = UiState(paired = false)
+        _state.value = UiState(paired = false, problem = Problem.REVOKED)
     }
 
-    private fun run(op: Op) {
+    private fun run(op: Op, ref: String? = null) {
         val current = paired ?: return
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, problem = null) }
         scope.launch {
             val reply = try {
-                send(current, op)
+                send(current, op, ref)
             } catch (e: FirebaseException) {
                 return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
             }
@@ -95,10 +128,10 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    private suspend fun send(current: Paired, op: Op): Reply? = withTimeoutOrNull(REPLY_TIMEOUT_MS) {
+    private suspend fun send(current: Paired, op: Op, ref: String?): Reply? = withTimeoutOrNull(REPLY_TIMEOUT_MS) {
         val session = current.session()
         val seq = store.nextSeq()
-        mailbox.put(session.commandId, session.command(op, seq, System.currentTimeMillis()))
+        mailbox.put(session.commandId, session.command(op, seq, System.currentTimeMillis(), ref))
         mailbox.await(session.replyId, REPLY_TIMEOUT_MS) { session.reply(it, seq) }
     }
 
@@ -118,6 +151,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         ErrorCode.APP_UNAVAILABLE -> Problem.APP
         ErrorCode.NOT_CONFIRMED -> Problem.NOT_CONFIRMED
         ErrorCode.BUSY -> Problem.BUSY
+        ErrorCode.NO_REQUEST -> Problem.REQUEST_ENDED
         else -> Problem.APP
     }
 

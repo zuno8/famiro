@@ -8,6 +8,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import famiro.core.Mailbox
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -35,6 +36,18 @@ class MailboxClient(private val context: Context) {
                 }
                 awaitClose { registration.remove() }
             }.mapNotNull(accept).first()
+        }
+    }
+
+    suspend fun watch(id: String): Flow<String> {
+        val ref = doc(id)
+        return callbackFlow {
+            val registration = ref.addSnapshotListener { snapshot, _ ->
+                if (snapshot == null || !snapshot.exists() || snapshot.metadata.hasPendingWrites()) return@addSnapshotListener
+                snapshot.reference.delete()
+                snapshot.getString("env")?.let { trySend(it) }
+            }
+            awaitClose { registration.remove() }
         }
     }
 

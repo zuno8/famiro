@@ -16,4 +16,10 @@
     <string name="error_network">接続できません</string>
     <string name="refresh">更新</string>
     <string name="pair_help">Famiro は、MyEntrance が入った Android スマホで動く Famiro Hub と一緒に使います。ハブで「リモート端末」の ＋ をタップするとコードが表示されます。</string>
+    <string name="error_revoked">ハブから登録が解除されました</string>
+    <string name="reset_title">ハブのパスワードをリセットしますか？</string>
+    <string name="reset_body">ハブが管理パスワードのリセットを求めています。ハブで自分が操作していて、コードが一致する場合のみ承認してください。</string>
+    <string name="approve">承認</string>
+    <string name="decline">拒否</string>
+    <string name="error_request_ended">リクエストは終了しています</string>
 </resources>
