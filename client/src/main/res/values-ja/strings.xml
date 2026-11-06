@@ -22,4 +22,8 @@
     <string name="approve">承認</string>
     <string name="decline">拒否</string>
     <string name="error_request_ended">リクエストは終了しています</string>
+    <string name="enter_code">コードを入力する</string>
+    <string name="hub_code">ハブのコード</string>
+    <string name="cancel">キャンセル</string>
+    <string name="error_code_not_found">コードが見つからないか、期限切れです</string>
 </resources>

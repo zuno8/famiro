@@ -39,6 +39,8 @@ class MailboxClient(private val context: Context) {
         }
     }
 
+    suspend fun read(id: String): String? = doc(id).get().await().takeIf { it.exists() }?.getString("env")
+
     suspend fun watch(id: String): Flow<String> {
         val ref = doc(id)
         return callbackFlow {

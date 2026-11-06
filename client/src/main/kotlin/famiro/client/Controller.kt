@@ -10,6 +10,7 @@ import famiro.core.ErrorCode
 import famiro.core.KeyPair
 import famiro.core.Mailbox
 import famiro.core.Op
+import famiro.core.PairingCode
 import famiro.core.PairingOffer
 import famiro.core.Reply
 import famiro.core.ResetRequest
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Problem { REQUEST_ENDED, REVOKED, OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
+enum class Problem { CODE_NOT_FOUND, REQUEST_ENDED, REVOKED, OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
 
 data class UiState(
     val paired: Boolean,
@@ -79,9 +80,29 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    fun pair(code: String) {
+    fun pair(uri: String) {
         if (_state.value.busy) return
-        val offer = PairingOffer.parse(code) ?: return _state.update { it.copy(problem = Problem.BAD_CODE) }
+        val offer = PairingOffer.parse(uri) ?: return _state.update { it.copy(problem = Problem.BAD_CODE) }
+        pair(offer)
+    }
+
+    fun pairWithCode(input: String) {
+        if (_state.value.busy) return
+        val code = PairingCode.normalize(input) ?: return _state.update { it.copy(problem = Problem.BAD_CODE) }
+        _state.update { it.copy(busy = true, problem = null) }
+        scope.launch {
+            val offer = try {
+                mailbox.read(PairingCode.mailboxId(code))?.let { PairingCode.open(it, code) }
+            } catch (e: FirebaseException) {
+                return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
+            }
+            _state.update { it.copy(busy = false) }
+            if (offer == null) return@launch _state.update { it.copy(problem = Problem.CODE_NOT_FOUND) }
+            pair(offer)
+        }
+    }
+
+    private fun pair(offer: PairingOffer) {
         val keys = KeyPair.generate()
         val session = ClientSession(keys, offer.homeId, offer.hubPublic)
         _state.update { it.copy(busy = true, problem = null) }

@@ -24,6 +24,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import famiro.ui.FamiroDialog
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +54,7 @@ import java.util.Date
 fun FamiroScreen(
     state: UiState,
     onScan: () -> Unit,
+    onCode: (String) -> Unit,
     onToggle: () -> Unit,
     onRefresh: () -> Unit,
     onAnswerReset: (Boolean) -> Unit,
@@ -56,7 +65,7 @@ fun FamiroScreen(
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding(),
     ) {
-        if (state.paired) DoorScreen(state, onToggle, onRefresh) else PairScreen(state, onScan)
+        if (state.paired) DoorScreen(state, onToggle, onRefresh) else PairScreen(state, onScan, onCode)
         state.reset?.let { ResetPrompt(it.code, onAnswerReset) }
     }
 }
@@ -114,8 +123,9 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
 }
 
 @Composable
-private fun PairScreen(state: UiState, onScan: () -> Unit) {
+private fun PairScreen(state: UiState, onScan: () -> Unit, onCode: (String) -> Unit) {
     val palette = LocalPalette.current
+    var entering by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
@@ -126,6 +136,18 @@ private fun PairScreen(state: UiState, onScan: () -> Unit) {
             StatusLine(state)
             Spacer(Modifier.height(20.dp))
             PillButton(text = stringResource(R.string.scan), color = palette.accent, enabled = !state.busy, onClick = onScan, modifier = Modifier)
+            TextButton(onClick = { entering = true }, enabled = !state.busy, modifier = Modifier.padding(top = 8.dp)) {
+                Text(stringResource(R.string.enter_code), color = palette.accent)
+            }
+        }
+        if (entering) {
+            CodeDialog(
+                onSubmit = {
+                    entering = false
+                    onCode(it)
+                },
+                onDismiss = { entering = false },
+            )
         }
         Text(
             text = stringResource(R.string.pair_help),
@@ -190,6 +212,30 @@ private fun StatusLine(state: UiState) {
 }
 
 @Composable
+private fun CodeDialog(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
+    var code by remember { mutableStateOf("") }
+    FamiroDialog(
+        onDismiss = onDismiss,
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { onSubmit(code) }, enabled = code.isNotBlank()) { Text(stringResource(R.string.ok)) }
+        },
+    ) {
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it.uppercase().take(CODE_INPUT_MAX) },
+            label = { Text(stringResource(R.string.hub_code)) },
+            singleLine = true,
+            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 20.sp, letterSpacing = 2.sp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+            shape = RoundedCornerShape(14.dp),
+        )
+    }
+}
+
+private const val CODE_INPUT_MAX = 14
+
+@Composable
 private fun ResetPrompt(code: String, onAnswer: (Boolean) -> Unit) {
     val palette = LocalPalette.current
     FamiroDialog(
@@ -212,6 +258,7 @@ private fun ResetPrompt(code: String, onAnswer: (Boolean) -> Unit) {
 
 @StringRes
 private fun problemText(problem: Problem): Int = when (problem) {
+    Problem.CODE_NOT_FOUND -> R.string.error_code_not_found
     Problem.REQUEST_ENDED -> R.string.error_request_ended
     Problem.REVOKED -> R.string.error_revoked
     Problem.OFFLINE -> R.string.error_offline

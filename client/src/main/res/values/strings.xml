@@ -24,4 +24,9 @@
     <string name="approve">Approve</string>
     <string name="decline">Decline</string>
     <string name="error_request_ended">Request already ended</string>
+    <string name="enter_code">Enter code instead</string>
+    <string name="hub_code">Hub code</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="error_code_not_found">Code not found or expired</string>
 </resources>

@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
                 FamiroScreen(
                     state = state,
                     onScan = ::scan,
+                    onCode = controller::pairWithCode,
                     onToggle = controller::toggle,
                     onRefresh = controller::refresh,
                     onAnswerReset = controller::answerReset,
