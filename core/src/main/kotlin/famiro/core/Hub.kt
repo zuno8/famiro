@@ -17,6 +17,8 @@ class CommandHandler(
     private val clock: () -> Long,
     private val onOutcome: (Outcome) -> Unit = {},
     private val revoked: Allowlist = Allowlist { null },
+    private val resets: ResetDesk? = null,
+    private val onReset: (approved: Boolean) -> Unit = {},
 ) {
     private val running = Mutex()
 
@@ -25,6 +27,9 @@ class CommandHandler(
         val channel = Channel.forHub(hub, homeId, clientPublic)
         val command = decode(channel, envelope) ?: return null
         if (!replay.admit(envelope.client, command, clock())) return null
+        if (command.op == Op.APPROVE_RESET || command.op == Op.DECLINE_RESET) {
+            return seal(channel, command, answerReset(envelope.client, command))
+        }
 
         val outcome = if (running.tryLock()) {
             try {
@@ -37,6 +42,13 @@ class CommandHandler(
         }
 
         return seal(channel, command, outcome)
+    }
+
+    private fun answerReset(clientId: String, command: Command): Outcome {
+        val desk = resets ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
+        if (!desk.answer(clientId, command.ref)) return Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
+        onReset(command.op == Op.APPROVE_RESET)
+        return Outcome(DoorState.UNKNOWN)
     }
 
     private fun revokedReply(envelope: Envelope): Envelope? {
@@ -74,6 +86,7 @@ class CommandHandler(
         Op.STATUS -> door.status()
         Op.LOCK -> door.ensure(DoorState.LOCKED)
         Op.UNLOCK -> door.ensure(DoorState.UNLOCKED)
+        Op.APPROVE_RESET, Op.DECLINE_RESET -> Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
     }
 }
 
