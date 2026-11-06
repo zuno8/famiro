@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -139,7 +140,7 @@ private fun DrawScope.ring(color: Color, angle: Float?) {
 @Composable
 fun FamiroDialog(
     onDismiss: () -> Unit,
-    buttons: @Composable () -> Unit,
+    buttons: @Composable RowScope.() -> Unit,
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
