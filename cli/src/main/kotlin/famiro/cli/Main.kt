@@ -9,6 +9,7 @@ import famiro.core.ClientSession
 import famiro.core.KeyPair
 import famiro.core.Mailbox
 import famiro.core.Op
+import famiro.core.PairingCode
 import famiro.core.PairingOffer
 import famiro.core.Reply
 import famiro.core.ResultCode
@@ -17,8 +18,9 @@ import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 private const val USAGE = """usage:
-  famiro pair <famiro://pair?... | qr.png> <device name>
+  famiro pair <famiro://pair?... | qr.png | hub code> <device name>
   famiro status | lock | unlock
+  famiro approve-reset         approve the hub's pending admin password reset
 
 env: FAMIRO_PROJECT, FAMIRO_DATABASE, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.famiro/client.json)"""
 
@@ -36,15 +38,20 @@ fun main(args: Array<String>) {
         "status" -> send(rest, stateFile, Op.STATUS)
         "lock" -> send(rest, stateFile, Op.LOCK)
         "unlock" -> send(rest, stateFile, Op.UNLOCK)
+        "approve-reset" -> approveReset(rest, stateFile)
         else -> fail(USAGE)
     }
 }
 
 private fun pair(rest: FirestoreRest, stateFile: StateFile, source: String, name: String) {
-    val offer = PairingOffer.parse(if (source.startsWith("famiro://")) source else readQr(File(source)))
-        ?: fail("not a famiro pairing code")
-    val keys = KeyPair.generate()
     val firebase = rest.signUp()
+    val code = PairingCode.normalize(source)
+    val offer = when {
+        source.startsWith("famiro://") -> PairingOffer.parse(source)
+        code != null -> rest.read(firebase, PairingCode.mailboxId(code))?.let { PairingCode.open(it, code) }
+        else -> PairingOffer.parse(readQr(File(source)))
+    } ?: fail("not a famiro pairing code, or it expired")
+    val keys = KeyPair.generate()
     val state = ClientState(B64.encode(keys.privateKey), firebase.uid, firebase.refreshToken, offer.homeId, B64.encode(offer.hubPublic))
     stateFile.save(state)
     rest.put(firebase, Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, name))
@@ -64,6 +71,20 @@ private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op) {
     val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
     println(listOfNotNull(reply.state.name.lowercase(), reply.error).joinToString(" · "))
     if (reply.error != null) exitProcess(2)
+}
+
+private fun approveReset(rest: FirestoreRest, stateFile: StateFile) {
+    val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
+    val firebase = rest.refresh(saved.uid, saved.refreshToken)
+    val session = session(saved)
+    val request = rest.take(firebase, session.requestId)?.let { session.resetRequest(it, System.currentTimeMillis()) }
+        ?: fail("no reset request from the hub")
+    println("hub code ${request.code}")
+    val seq = ClientSession.nextSeq(saved.seq, System.currentTimeMillis())
+    stateFile.save(saved.copy(refreshToken = firebase.refreshToken, seq = seq))
+    rest.put(firebase, session.commandId, session.command(Op.APPROVE_RESET, seq, System.currentTimeMillis(), request.ref))
+    val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
+    println(reply.error ?: "approved")
 }
 
 private fun awaitReply(rest: FirestoreRest, firebase: Session, session: ClientSession, seq: Long): Reply? {

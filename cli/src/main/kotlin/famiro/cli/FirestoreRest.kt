@@ -57,6 +57,13 @@ class FirestoreRest(project: String, private val apiKey: String, database: Strin
         send(request)
     }
 
+    fun read(session: Session, id: String): String? {
+        val response = http.send(authed(session, id).GET().build(), HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() == 404) return null
+        if (response.statusCode() != 200) throw RestException("GET ${response.statusCode()}: ${response.body()}")
+        return json(response.body())["fields"]?.jsonObject?.get("env")?.jsonObject?.get("stringValue")?.jsonPrimitive?.content
+    }
+
     fun take(session: Session, id: String): String? {
         val response = http.send(authed(session, id).GET().build(), HttpResponse.BodyHandlers.ofString())
         if (response.statusCode() == 404) return null
