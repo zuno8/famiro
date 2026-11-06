@@ -147,7 +147,7 @@ fun FamiroDialog(
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 24.dp, bottom = 8.dp)) {
                 Box(Modifier.padding(end = 12.dp)) { content() }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) { buttons() }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
             }
         }
     }

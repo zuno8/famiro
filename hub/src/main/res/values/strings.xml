@@ -48,4 +48,5 @@
     <string name="recover_declined">The device declined</string>
     <string name="recover_expired">The request expired</string>
     <string name="password_note">Keep this password safe. It never leaves this phone, so we cannot recover it. A paired device can approve a reset.</string>
+    <string name="or_code">Or enter this code in Famiro</string>
 </resources>

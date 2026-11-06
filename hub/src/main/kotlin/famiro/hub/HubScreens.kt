@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -292,19 +293,27 @@ fun HubDevices(
 }
 
 @Composable
-fun QrDialog(qr: Bitmap, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        text = {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Surface(shape = RoundedCornerShape(20.dp), color = Color.White) {
-                    Image(qr.asImageBitmap(), contentDescription = null, modifier = Modifier.size(248.dp).padding(14.dp))
-                }
+fun QrDialog(qr: Bitmap, code: String, onCancel: () -> Unit) {
+    FamiroDialog(
+        onDismiss = onCancel,
+        buttons = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Surface(shape = RoundedCornerShape(16.dp), color = Color.White) {
+                Image(qr.asImageBitmap(), contentDescription = null, modifier = Modifier.size(236.dp).padding(6.dp))
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
-    )
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.or_code), fontSize = 13.sp, color = LocalPalette.current.muted)
+            Text(
+                code,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 2.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
 }
 
 @Composable

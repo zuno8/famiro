@@ -12,6 +12,7 @@ import famiro.core.DoorController
 import famiro.core.Envelope
 import famiro.core.Outcome
 import famiro.core.PairedClient
+import famiro.core.PairingCode
 import famiro.core.PairingRequest
 import famiro.core.PairingWindow
 import famiro.core.ProtocolException
@@ -79,16 +80,32 @@ class HubRuntime(
         _online.value = false
     }
 
-    fun openPairing(): String = window.open().toUri()
+    private var offerId: String? = null
+
+    fun openPairing(): Pair<String, String> {
+        val offer = window.open()
+        val code = PairingCode.generate()
+        withdrawOffer()
+        val id = PairingCode.mailboxId(code)
+        offerId = id
+        scope.launch { relay?.offer(id, PairingCode.seal(offer, code)) }
+        return offer.toUri() to PairingCode.display(code)
+    }
 
     fun closePairing() {
         window.close()
         _pending.value = null
+        withdrawOffer()
+    }
+
+    private fun withdrawOffer() {
+        val id = offerId ?: return
+        offerId = null
+        scope.launch { relay?.withdraw(id) }
     }
 
     fun confirm(pairing: PendingPairing, name: String): PairedClient? {
-        window.close()
-        _pending.value = null
+        closePairing()
         val client = try {
             pairing.request.toClient().let { PairedClient(it.clientId, it.publicKey, name) }
         } catch (e: ProtocolException) {

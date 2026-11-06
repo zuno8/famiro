@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private val lockout by lazy { Lockout(store, SystemClock::elapsedRealtime) }
     private var unlocked by mutableStateOf(false)
     private var qr by mutableStateOf<Bitmap?>(null)
+    private var code by mutableStateOf("")
     private var devices by mutableStateOf<List<PairedClient>>(emptyList())
     private var gate by mutableStateOf(Gate.NONE)
     private var passwordError by mutableStateOf<Int?>(null)
@@ -146,7 +147,7 @@ class MainActivity : ComponentActivity() {
                 onDismiss = ::closeGate,
             )
         }
-        qr?.let { QrDialog(it, onCancel = ::stopAdding) }
+        qr?.let { QrDialog(it, code, onCancel = ::stopAdding) }
         val request = pending
         if (request != null && qr != null && runtime != null) {
             ConfirmPairing(
@@ -274,9 +275,10 @@ class MainActivity : ComponentActivity() {
 
     private fun startAdding() {
         val runtime = MyEntranceService.current?.runtime ?: return
-        val code = runtime.openPairing()
+        val (uri, shortCode) = runtime.openPairing()
+        code = shortCode
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        lifecycleScope.launch { qr = withContext(Dispatchers.Default) { qrBitmap(code, QR_PIXELS) } }
+        lifecycleScope.launch { qr = withContext(Dispatchers.Default) { qrBitmap(uri, QR_PIXELS) } }
     }
 
     private fun stopAdding() {
