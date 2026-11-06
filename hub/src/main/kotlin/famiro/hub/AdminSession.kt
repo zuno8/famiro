@@ -10,6 +10,10 @@ object AdminSession {
         confirmedAt = SystemClock.elapsedRealtime()
     }
 
+    fun clear() {
+        confirmedAt = null
+    }
+
     fun trusted(): Boolean {
         val at = confirmedAt ?: return false
         return SystemClock.elapsedRealtime() - at < GRACE_MS

@@ -40,4 +40,12 @@
     <string name="battery_hint">Keeps the hub working in the background</string>
     <string name="relay_hint">Online for remote devices</string>
     <string name="confirm_remove">Remove %1$s?</string>
+    <string name="forgot">Forgot password?</string>
+    <string name="try_again">Too many attempts. Try again in %1$s</string>
+    <string name="recover_title">Recover password</string>
+    <string name="recover_pick">Choose a paired device. It will be asked to approve resetting the admin password.</string>
+    <string name="recover_waiting">Open Famiro on %1$s and approve. The same code shows there.</string>
+    <string name="recover_declined">The device declined</string>
+    <string name="recover_expired">The request expired</string>
+    <string name="password_note">Keep this password safe. It never leaves this phone, so we cannot recover it. A paired device can approve a reset.</string>
 </resources>

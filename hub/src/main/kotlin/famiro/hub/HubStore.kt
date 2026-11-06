@@ -5,6 +5,7 @@ import famiro.core.Allowlist
 import famiro.core.B64
 import famiro.core.Crypto
 import famiro.core.KeyPair
+import famiro.core.LockoutStore
 import famiro.core.PairedClient
 import famiro.core.Pairing
 import famiro.core.SeqStore
@@ -13,7 +14,7 @@ import org.json.JSONObject
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-class HubStore(context: Context) : SeqStore, Allowlist {
+class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
     private val prefs = context.getSharedPreferences("famiro", Context.MODE_PRIVATE)
 
     val keyPair: KeyPair by lazy {
@@ -62,6 +63,22 @@ class HubStore(context: Context) : SeqStore, Allowlist {
         prefs.edit().putLong(seqKey(clientId), seq).commit()
     }
 
+    override var failures: Int
+        get() = prefs.getInt(KEY_FAILURES, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_FAILURES, value).commit()
+        }
+
+    override var lastFailure: Long
+        get() = prefs.getLong(KEY_LAST_FAILURE, 0)
+        set(value) {
+            prefs.edit().putLong(KEY_LAST_FAILURE, value).commit()
+        }
+
+    fun clearAdminPassword() {
+        prefs.edit().remove(KEY_ADMIN).remove(KEY_FAILURES).remove(KEY_LAST_FAILURE).commit()
+    }
+
     fun hasAdminPassword(): Boolean = prefs.contains(KEY_ADMIN)
 
     fun setAdminPassword(password: String) {
@@ -70,6 +87,7 @@ class HubStore(context: Context) : SeqStore, Allowlist {
     }
 
     fun checkAdminPassword(password: String): Boolean {
+        if (password.isEmpty()) return false
         val (salt, expected) = prefs.getString(KEY_ADMIN, null)?.split(".")?.takeIf { it.size == 2 } ?: return false
         return Crypto.constantTimeEquals(hash(password, B64.decode(salt)), B64.decode(expected))
     }
@@ -111,6 +129,8 @@ class HubStore(context: Context) : SeqStore, Allowlist {
         private const val KEY_REVOKED = "revoked"
         private const val REVOKED_MAX = 20
         private const val KEY_ADMIN = "admin"
+        private const val KEY_FAILURES = "admin.failures"
+        private const val KEY_LAST_FAILURE = "admin.lastFailure"
         private const val PBKDF2_ROUNDS = 120_000
     }
 }

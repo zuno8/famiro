@@ -36,4 +36,12 @@
     <string name="battery_hint">バックグラウンドで動き続けるために必要</string>
     <string name="relay_hint">リモート端末とつながっています</string>
     <string name="confirm_remove">%1$s を解除しますか？</string>
+    <string name="forgot">パスワードを忘れた</string>
+    <string name="try_again">試行回数が多すぎます。%1$s 後に再試行</string>
+    <string name="recover_title">パスワードの回復</string>
+    <string name="recover_pick">ペアリング済みの端末を選んでください。その端末で管理パスワードのリセットを承認します。</string>
+    <string name="recover_waiting">%1$s で Famiro を開いて承認してください。同じコードが表示されます。</string>
+    <string name="recover_declined">端末で拒否されました</string>
+    <string name="recover_expired">リクエストの期限が切れました</string>
+    <string name="password_note">このパスワードは大切に保管してください。このスマホの外には送られないため、私たちには復元できません。ペアリング済みの端末でリセットを承認できます。</string>
 </resources>

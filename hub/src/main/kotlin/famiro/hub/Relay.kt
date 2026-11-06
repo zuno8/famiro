@@ -22,6 +22,16 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
             .await()
     }
 
+    suspend fun request(clientId: String, envelope: String) {
+        doc(Mailbox.request(homeId, clientId))
+            .set(mapOf("env" to envelope, "expireAt" to Timestamp(Date(System.currentTimeMillis() + Mailbox.TTL_MS))))
+            .await()
+    }
+
+    suspend fun clearRequest(clientId: String) {
+        doc(Mailbox.request(homeId, clientId)).delete().await()
+    }
+
     suspend fun clear(clientId: String) {
         doc(Mailbox.command(homeId, clientId)).delete().await()
         doc(Mailbox.reply(homeId, clientId)).delete().await()

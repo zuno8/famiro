@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,6 +92,15 @@ fun FirstRun(error: Int?, busy: Boolean, onSubmit: (String, String) -> Unit) {
         Spacer(Modifier.height(8.dp))
         PasswordField(second, R.string.repeat_password) { second = it }
         ErrorLine(error)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.password_note),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center,
+            color = palette.muted,
+            modifier = Modifier.padding(horizontal = 40.dp),
+        )
         Spacer(Modifier.weight(1f))
         PillButton(stringResource(R.string.continue_), palette.accent, enabled = first.isNotEmpty() && !busy, onClick = { onSubmit(first, second) })
         Spacer(Modifier.height(32.dp))
@@ -357,8 +367,10 @@ enum class PasswordMode { ENTER, CHANGE, CHANGE_TRUSTED }
 fun PasswordDialog(
     mode: PasswordMode,
     error: Int?,
+    lockedSeconds: Int,
     busy: Boolean,
     onSubmit: (current: String, new: String, repeat: String) -> Unit,
+    onForgot: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var current by remember(mode) { mutableStateOf("") }
@@ -367,8 +379,17 @@ fun PasswordDialog(
     FamiroDialog(
         onDismiss = onDismiss,
         buttons = {
+            if (mode != PasswordMode.CHANGE_TRUSTED) {
+                TextButton(onClick = onForgot) { Text(stringResource(R.string.forgot), color = LocalPalette.current.muted) }
+            }
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = !busy) { Text(stringResource(R.string.ok)) }
+            val filled = when (mode) {
+                PasswordMode.ENTER -> current.isNotEmpty()
+                PasswordMode.CHANGE -> current.isNotEmpty() && fresh.isNotEmpty()
+                PasswordMode.CHANGE_TRUSTED -> fresh.isNotEmpty()
+            }
+            TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = filled && !busy && lockedSeconds == 0) { Text(stringResource(R.string.ok)) }
         },
     ) {
             Column {
@@ -381,8 +402,74 @@ fun PasswordDialog(
                     Spacer(Modifier.height(8.dp))
                     PasswordField(repeat, R.string.repeat_password) { repeat = it }
                 }
-                ErrorLine(error)
+                if (lockedSeconds > 0) {
+                    ErrorText(stringResource(R.string.try_again, "%d:%02d".format(lockedSeconds / 60, lockedSeconds % 60)))
+                } else {
+                    ErrorLine(error)
+                }
             }
+    }
+}
+
+@Composable
+fun RecoverScreen(devices: List<PairedClient>, recovery: Recovery, onPick: (PairedClient) -> Unit, onCancel: () -> Unit) {
+    val palette = LocalPalette.current
+    Column(Modifier.fillMaxSize()) {
+        TopBar(stringResource(R.string.recover_title), onBack = onCancel)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Spacer(Modifier.height(8.dp))
+            if (recovery is Recovery.Waiting) {
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(recovery.code, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp, color = palette.accent)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(R.string.recover_waiting, recovery.device),
+                            fontSize = 16.sp,
+                            lineHeight = 22.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    stringResource(R.string.recover_pick),
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    color = palette.muted,
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                )
+                Card {
+                    devices.forEachIndexed { index, device ->
+                        if (index > 0) RowDivider()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .clickable { onPick(device) }
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(painterResource(UiR.drawable.ic_phone), contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(14.dp))
+                            Text(device.name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                            Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+                val ended = when (recovery) {
+                    Recovery.Declined -> R.string.recover_declined
+                    Recovery.Expired -> R.string.recover_expired
+                    else -> null
+                }
+                ErrorText(ended?.let { stringResource(it) } ?: "", Modifier.padding(horizontal = 36.dp, vertical = 8.dp))
+            }
+        }
+        if (recovery is Recovery.Waiting) {
+            PillButton(stringResource(R.string.cancel), palette.muted, enabled = true, onClick = onCancel)
+            Spacer(Modifier.height(32.dp))
+        }
     }
 }
 
@@ -462,14 +549,17 @@ private fun PasswordField(value: String, label: Int, onChange: (String) -> Unit)
 
 @Composable
 private fun ErrorLine(error: Int?) {
+    ErrorText(error?.let { stringResource(it) } ?: "")
+}
+
+@Composable
+private fun ErrorText(text: String, modifier: Modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
     Text(
-        text = error?.let { stringResource(it) } ?: "",
+        text = text,
         color = LocalPalette.current.danger,
         fontSize = 13.sp,
         lineHeight = 16.sp,
-        modifier = Modifier
-            .padding(top = 4.dp, start = 4.dp)
-            .height(16.dp),
+        modifier = modifier.height(16.dp),
     )
 }
 

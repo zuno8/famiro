@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -14,19 +16,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import famiro.core.Lockout
 import famiro.core.PairedClient
 import famiro.ui.FamiroTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.GeneralSecurityException
 
 class MainActivity : ComponentActivity() {
     private enum class Gate { NONE, LIST, ADD, CHANGE }
@@ -35,6 +41,9 @@ class MainActivity : ComponentActivity() {
 
     private var env by mutableStateOf<Env?>(null)
     private var working by mutableStateOf(false)
+    private var lockedSeconds by mutableStateOf(0)
+    private var recovering by mutableStateOf(false)
+    private val lockout by lazy { Lockout(store, SystemClock::elapsedRealtime) }
     private var unlocked by mutableStateOf(false)
     private var qr by mutableStateOf<Bitmap?>(null)
     private var devices by mutableStateOf<List<PairedClient>>(emptyList())
@@ -67,10 +76,25 @@ class MainActivity : ComponentActivity() {
         val online by (runtime?.online ?: OFFLINE).collectAsState()
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
         val door by MyEntranceService.lastDoor.collectAsState()
+        val recovery by (runtime?.recovery ?: NO_RECOVERY).collectAsState()
         val env = env ?: return
+
+        if (recovery == Recovery.Approved) {
+            LaunchedEffect(recovery) {
+                runtime?.endRecovery()
+                recovering = false
+                refreshEnv()
+            }
+        }
 
         if (!env.hasPassword) {
             FirstRun(passwordError, working, ::setPassword)
+            return
+        }
+
+        if (recovering) {
+            BackHandler(onBack = ::endRecovery)
+            RecoverScreen(devices, recovery, onPick = { runtime?.startRecovery(it) }, onCancel = ::endRecovery)
             return
         }
 
@@ -102,6 +126,12 @@ class MainActivity : ComponentActivity() {
         }
 
         if (gate != Gate.NONE) {
+            LaunchedEffect(gate) {
+                while (true) {
+                    lockedSeconds = ((lockout.remainingMs() + 999) / 1000).toInt()
+                    delay(500)
+                }
+            }
             PasswordDialog(
                 mode = when {
                     gate != Gate.CHANGE -> PasswordMode.ENTER
@@ -109,8 +139,10 @@ class MainActivity : ComponentActivity() {
                     else -> PasswordMode.CHANGE
                 },
                 error = passwordError,
+                lockedSeconds = lockedSeconds,
                 busy = working,
                 onSubmit = ::submitGate,
+                onForgot = ::forgot,
                 onDismiss = ::closeGate,
             )
         }
@@ -183,12 +215,15 @@ class MainActivity : ComponentActivity() {
     private fun submitGate(current: String, fresh: String, repeat: String) {
         val target = gate
         val trustedChange = target == Gate.CHANGE && AdminSession.trusted()
+        if (!trustedChange && lockout.remainingMs() > 0) return
         work {
             val ok = trustedChange || withContext(Dispatchers.Default) { store.checkAdminPassword(current) }
             if (!ok) {
+                lockout.fail()
                 passwordError = R.string.wrong_password
                 return@work
             }
+            lockout.succeed()
             if (target == Gate.CHANGE) {
                 if (fresh.length < MIN_PASSWORD || fresh != repeat) {
                     passwordError = R.string.password_mismatch
@@ -205,12 +240,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun forgot() {
+        closeGate()
+        val paired = store.clients()
+        if (paired.isEmpty()) {
+            store.clearAdminPassword()
+            refreshEnv()
+            return
+        }
+        devices = paired
+        recovering = true
+    }
+
+    private fun endRecovery() {
+        MyEntranceService.current?.runtime?.endRecovery()
+        recovering = false
+    }
+
     private fun work(block: suspend () -> Unit) {
         if (working) return
         working = true
         lifecycleScope.launch {
             try {
                 block()
+            } catch (e: GeneralSecurityException) {
+                Log.e(TAG, "password check failed", e)
+                passwordError = R.string.wrong_password
             } finally {
                 working = false
             }
@@ -272,9 +327,11 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TAG = "famiro"
         private const val MIN_PASSWORD = 6
         private const val QR_PIXELS = 720
         private val OFFLINE = MutableStateFlow(false)
         private val NO_PAIRING = MutableStateFlow<PendingPairing?>(null)
+        private val NO_RECOVERY = MutableStateFlow<Recovery>(Recovery.Idle)
     }
 }
