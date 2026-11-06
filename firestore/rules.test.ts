@@ -13,6 +13,8 @@ const CLIENT = "C".repeat(22);
 const COMMAND = `mailbox/${HOME}_c_${CLIENT}`;
 const REPLY = `mailbox/${HOME}_r_${CLIENT}`;
 const PAIRING = `mailbox/${HOME}_p`;
+const OFFER = `mailbox/${HOME}_o`;
+const REQUEST = `mailbox/${HOME}_q_${CLIENT}`;
 
 let env: RulesTestEnvironment;
 
@@ -50,6 +52,9 @@ describe("mailbox", () => {
   it("a signed-in user writes, reads and deletes by id", async () => {
     await assertSucceeds(setDoc(doc(user(), COMMAND), message()));
     await assertSucceeds(setDoc(doc(user(), PAIRING), message()));
+    await assertSucceeds(setDoc(doc(user(), OFFER), message()));
+    await assertSucceeds(setDoc(doc(user(), REQUEST), message()));
+    await assertSucceeds(getDoc(doc(user(), OFFER)));
     await assertSucceeds(getDoc(doc(user(), REPLY)));
     await assertSucceeds(deleteDoc(doc(user(), REPLY)));
   });
@@ -72,6 +77,8 @@ describe("mailbox", () => {
     await assertFails(setDoc(doc(user(), "mailbox/short_p"), message()));
     await assertFails(setDoc(doc(user(), `mailbox/${HOME}_x_${CLIENT}`), message()));
     await assertFails(setDoc(doc(user(), `mailbox/${HOME}_c_short`), message()));
+    await assertFails(setDoc(doc(user(), `mailbox/${HOME}_o_${CLIENT}`), message()));
+    await assertFails(setDoc(doc(user(), `mailbox/${HOME}_q`), message()));
     await assertFails(getDoc(doc(user(), "mailbox/anything")));
   });
 
