@@ -20,6 +20,21 @@ android {
         compose = true
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = providers.gradleProperty("famiro.client.storeFile").orNull?.let(::file)
+            storePassword = providers.gradleProperty("famiro.client.password").orNull
+            keyAlias = "famiro-upload"
+            keyPassword = storePassword
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
     flavorDimensions += "env"
     productFlavors {
         create("staging") {

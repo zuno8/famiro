@@ -20,6 +20,21 @@ android {
         compose = true
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = providers.gradleProperty("famiro.hub.storeFile").orNull?.let(::file)
+            storePassword = providers.gradleProperty("famiro.hub.password").orNull
+            keyAlias = "famiro-hub"
+            keyPassword = storePassword
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
     flavorDimensions += "env"
     productFlavors {
         create("staging") {
