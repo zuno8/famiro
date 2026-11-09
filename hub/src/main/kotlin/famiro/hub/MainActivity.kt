@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import famiro.core.Lockout
 import famiro.core.PairedClient
@@ -323,7 +324,7 @@ class MainActivity : ComponentActivity() {
         (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
 
     private fun qrBitmap(text: String, size: Int): Bitmap {
-        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size)
+        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to QR_MARGIN))
         val pixels = IntArray(size * size) { i -> if (matrix[i % size, i / size]) Color.BLACK else Color.WHITE }
         return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
     }
@@ -332,6 +333,7 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "famiro"
         private const val MIN_PASSWORD = 6
         private const val QR_PIXELS = 720
+        private const val QR_MARGIN = 2
         private val OFFLINE = MutableStateFlow(false)
         private val NO_PAIRING = MutableStateFlow<PendingPairing?>(null)
         private val NO_RECOVERY = MutableStateFlow<Recovery>(Recovery.Idle)
