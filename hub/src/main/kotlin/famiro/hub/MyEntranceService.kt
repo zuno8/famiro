@@ -45,9 +45,9 @@ class MyEntranceService : AccessibilityService() {
     private fun record(outcome: Outcome) {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         lastDoor.value = DoorView(
-            state = if (outcome.state == DoorState.UNKNOWN) lastDoor.value.state else outcome.state,
+            state = outcome.state,
             error = outcome.error,
-            checkedAt = if (outcome.error == null) System.currentTimeMillis() else lastDoor.value.checkedAt,
+            checkedAt = if (outcome.state == DoorState.UNKNOWN) null else System.currentTimeMillis(),
         )
     }
 
