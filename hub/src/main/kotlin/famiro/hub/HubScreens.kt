@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -299,14 +298,15 @@ fun QrDialog(qr: Bitmap, code: String, onCancel: () -> Unit) {
         buttons = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color.White) {
-                Image(qr.asImageBitmap(), contentDescription = null, modifier = Modifier.size(236.dp).padding(6.dp))
+            Surface(shape = RoundedCornerShape(12.dp), color = Color.White) {
+                Image(qr.asImageBitmap(), contentDescription = null, modifier = Modifier.size(224.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.or_code), fontSize = 13.sp, color = LocalPalette.current.muted)
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.or_code), fontSize = 13.sp, lineHeight = 16.sp, color = LocalPalette.current.muted)
             Text(
                 code,
-                fontSize = 26.sp,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace,
                 letterSpacing = 2.sp,
@@ -401,22 +401,22 @@ fun PasswordDialog(
             TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = filled && !busy && lockedSeconds == 0) { Text(stringResource(R.string.ok)) }
         },
     ) {
-            Column {
-                if (mode != PasswordMode.CHANGE_TRUSTED) {
-                    PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
-                }
-                if (mode != PasswordMode.ENTER) {
-                    if (mode == PasswordMode.CHANGE) Spacer(Modifier.height(8.dp))
-                    PasswordField(fresh, R.string.new_password) { fresh = it }
-                    Spacer(Modifier.height(8.dp))
-                    PasswordField(repeat, R.string.repeat_password) { repeat = it }
-                }
-                if (lockedSeconds > 0) {
-                    ErrorText(stringResource(R.string.try_again, "%d:%02d".format(lockedSeconds / 60, lockedSeconds % 60)))
-                } else {
-                    ErrorLine(error)
-                }
+        Column {
+            if (mode != PasswordMode.CHANGE_TRUSTED) {
+                PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
             }
+            if (mode != PasswordMode.ENTER) {
+                if (mode == PasswordMode.CHANGE) Spacer(Modifier.height(8.dp))
+                PasswordField(fresh, R.string.new_password) { fresh = it }
+                Spacer(Modifier.height(8.dp))
+                PasswordField(repeat, R.string.repeat_password) { repeat = it }
+            }
+            if (lockedSeconds > 0) {
+                ErrorText(stringResource(R.string.try_again, "%d:%02d".format(lockedSeconds / 60, lockedSeconds % 60)))
+            } else {
+                ErrorLine(error)
+            }
+        }
     }
 }
 
@@ -485,51 +485,52 @@ fun RecoverScreen(devices: List<PairedClient>, recovery: Recovery, onPick: (Pair
 @Composable
 fun NameDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember(initial) { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(NAME_MAX) },
-                label = { Text(stringResource(R.string.name)) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-            )
-        },
-        confirmButton = {
+    FamiroDialog(
+        onDismiss = onDismiss,
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             TextButton(onClick = { onSave(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    ) {
+        NameField(name) { name = it }
+    }
 }
 
 @Composable
 fun ConfirmRemove(name: String, onRemove: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        text = { Text(stringResource(R.string.confirm_remove, name), fontSize = 18.sp) },
-        confirmButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.remove), color = LocalPalette.current.danger) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    FamiroDialog(
+        onDismiss = onCancel,
+        title = stringResource(R.string.confirm_remove, name),
+        buttons = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.remove), color = LocalPalette.current.danger) }
+        },
     )
 }
 
 @Composable
 fun ConfirmPairing(suggested: String, onAdd: (String) -> Unit, onCancel: () -> Unit) {
     var name by remember(suggested) { mutableStateOf(suggested.take(NAME_MAX)) }
-    AlertDialog(
-        onDismissRequest = {},
-        title = { Text(stringResource(R.string.confirm_add)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(NAME_MAX) },
-                label = { Text(stringResource(R.string.name)) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-            )
+    FamiroDialog(
+        onDismiss = {},
+        title = stringResource(R.string.confirm_add),
+        buttons = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { onAdd(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.add)) }
         },
-        confirmButton = { TextButton(onClick = { onAdd(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.add)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        NameField(name) { name = it }
+    }
+}
+
+@Composable
+private fun NameField(value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.take(NAME_MAX)) },
+        label = { Text(stringResource(R.string.name)) },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
     )
 }
 
