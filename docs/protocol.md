@@ -67,6 +67,8 @@ request as JSON) and `expireAt` (at most 10 minutes ahead; a Firestore TTL delet
 | `<homeId>_p` | client asking to pair | hub |
 | `<homeId>_c_<clientId>` | client | hub |
 | `<homeId>_r_<clientId>` | hub | client |
+| `<codeId>_o` | hub (pairing offer for a typed code) | client |
+| `<homeId>_q_<clientId>` | hub (admin reset request) | that client |
 
 The reader deletes a message as soon as it has read it. Rules allow get, set and delete by id
 to any signed-in (anonymous) user and deny listing, so a mailbox is reachable only by someone
@@ -93,6 +95,24 @@ starts it at the current time in milliseconds after a reinstall, so it never goe
 The server never sees the secret, so it cannot replace the client key in transit; the QR
 carries the hub key, so it cannot replace that either.
 
+### Typed code
+
+When a camera cannot scan, the hub also shows a 10-character code (Crockford base32, about
+50 bits, shown as `XXXXX-XXXXX`). The hub stores the pairing URI at
+`<codeId>_o`, where `codeId` = first 16 bytes of SHA-256(`"famiro/1 code-id|" + code`),
+sealed with ChaCha20-Poly1305 under SHA-256(`"famiro/1 code-key|" + code`). The client types the
+code, reads and opens the offer, then pairs exactly as with the QR. The offer is withdrawn when
+pairing closes and lives at most 5 minutes, too short to brute-force the code.
+
+## Admin password recovery
+
+The admin password is hashed on the hub only. If it is forgotten, the hub owner picks a paired
+device; the hub writes an `h2c` envelope with `{ "ref", "code" (4 digits), "ts" }` to
+`<homeId>_q_<clientId>`. The client shows the code and, if the user approves, sends a command
+`{ "op": "approve_reset" | "decline_reset", "ref" }`. Only that device, with that `ref`, within
+5 minutes, can answer. Approval clears the password; pairings stay. With no paired devices the
+hub allows setting a new password directly.
+
 ## Error codes
 
 | Code | Meaning |
@@ -101,3 +121,5 @@ carries the hub key, so it cannot replace that either.
 | `app_unavailable` | MyEntrance lock view did not appear |
 | `not_confirmed` | the door did not reach the target state after retries |
 | `busy` | another command is running |
+| `revoked` | the device was removed on the hub |
+| `no_request` | no matching reset request (wrong device, expired or answered) |
