@@ -142,10 +142,10 @@ class Controller(private val context: Context, private val scope: CoroutineScope
             val reply = try {
                 send(current, op, ref)
             } catch (e: FirebaseException) {
-                return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
+                return@launch _state.update { apply(it, op, null).copy(problem = Problem.NETWORK) }
             }
             if (reply?.error == ErrorCode.REVOKED) return@launch forget()
-            _state.update { apply(it, reply) }
+            _state.update { apply(it, op, reply) }
         }
     }
 
@@ -156,14 +156,15 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         mailbox.await(session.replyId, REPLY_TIMEOUT_MS) { session.reply(it, seq) }
     }
 
-    private fun apply(state: UiState, reply: Reply?): UiState {
-        if (reply == null) return state.copy(busy = false, problem = Problem.OFFLINE)
-        val door = if (reply.state == DoorState.UNKNOWN) state.door else reply.state
+    private fun apply(state: UiState, op: Op, reply: Reply?): UiState {
+        val problem = if (reply == null) Problem.OFFLINE else reply.error?.let(::problemOf)
+        if (op !in DOOR_OPS) return state.copy(busy = false, problem = problem)
+        val door = reply?.state ?: DoorState.UNKNOWN
         return state.copy(
             busy = false,
             door = door,
-            problem = reply.error?.let(::problemOf),
-            updatedAt = if (reply.state == DoorState.UNKNOWN) state.updatedAt else System.currentTimeMillis(),
+            problem = problem,
+            updatedAt = if (door == DoorState.UNKNOWN) null else System.currentTimeMillis(),
         )
     }
 
@@ -181,6 +182,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
 
     companion object {
         private const val REPLY_TIMEOUT_MS = 90_000L
+        private val DOOR_OPS = setOf(Op.STATUS, Op.LOCK, Op.UNLOCK)
         private const val PAIR_TIMEOUT_MS = 5 * 60_000L
         private const val NAME_MAX = 40
     }
