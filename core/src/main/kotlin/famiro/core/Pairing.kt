@@ -69,7 +69,13 @@ class PairingWindow(
     }
 }
 
-class PairedClient(val clientId: String, val publicKey: ByteArray, val name: String)
+class PairedClient(
+    val clientId: String,
+    val publicKey: ByteArray,
+    val name: String,
+    val addedAt: Long? = null,
+    val lastUsedAt: Long? = null,
+)
 
 fun PairingRequest.toClient(): PairedClient {
     val key = B64.decode(pub)

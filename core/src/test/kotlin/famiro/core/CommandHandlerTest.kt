@@ -17,6 +17,7 @@ class CommandHandlerTest {
 
     private val outcomes = mutableListOf<Outcome>()
     private val removed = mutableMapOf<String, ByteArray>()
+    private val admitted = mutableListOf<String>()
 
     private fun TestScope.handler(screen: FakeScreen) = CommandHandler(
         hub = hub,
@@ -27,6 +28,7 @@ class CommandHandlerTest {
         clock = { currentTime },
         onOutcome = outcomes::add,
         revoked = { removed[it] },
+        onAdmitted = admitted::add,
     )
 
     private fun TestScope.command(op: Op, seq: Long, channel: Channel = clientChannel): Envelope =
@@ -58,6 +60,7 @@ class CommandHandlerTest {
         hubHandler.handle(unlock)
         assertNull(hubHandler.handle(unlock))
         assertEquals(1, screen.taps)
+        assertEquals(listOf(Crypto.clientId(client.publicKey)), admitted)
     }
 
     @Test
@@ -81,6 +84,7 @@ class CommandHandlerTest {
     fun garbageIsDropped() = runTest {
         val envelope = clientChannel.seal(Direction.C2H, "not json".toByteArray())
         assertNull(handler(FakeScreen(ScreenState.LOCKED)).handle(envelope))
+        assertEquals(emptyList(), admitted)
     }
 
     @Test

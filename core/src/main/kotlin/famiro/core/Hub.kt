@@ -19,6 +19,7 @@ class CommandHandler(
     private val revoked: Allowlist = Allowlist { null },
     private val resets: ResetDesk? = null,
     private val onReset: (approved: Boolean) -> Unit = {},
+    private val onAdmitted: (clientId: String) -> Unit = {},
 ) {
     private val running = Mutex()
 
@@ -27,6 +28,7 @@ class CommandHandler(
         val channel = Channel.forHub(hub, homeId, clientPublic)
         val command = decode(channel, envelope) ?: return null
         if (!replay.admit(envelope.client, command, clock())) return null
+        onAdmitted(envelope.client)
         if (command.op == Op.APPROVE_RESET || command.op == Op.DECLINE_RESET) {
             return seal(channel, command, answerReset(envelope.client, command))
         }
