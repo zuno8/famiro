@@ -240,18 +240,24 @@ private fun ResetPrompt(code: String, onAnswer: (Boolean) -> Unit) {
     val palette = LocalPalette.current
     FamiroDialog(
         onDismiss = {},
+        title = stringResource(R.string.reset_title),
         buttons = {
             TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.decline), color = palette.danger) }
             TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.approve)) }
         },
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.reset_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reset_body), fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.reset_body), fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(16.dp))
-            Text(code, fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp, color = palette.accent)
-            Spacer(Modifier.height(8.dp))
+            Text(
+                code,
+                fontSize = 36.sp,
+                lineHeight = 40.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 8.sp,
+                color = palette.accent,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 }
