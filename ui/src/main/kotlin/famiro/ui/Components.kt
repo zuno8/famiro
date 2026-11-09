@@ -11,9 +11,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -153,9 +151,9 @@ fun FamiroDialog(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.padding(horizontal = 32.dp).widthIn(max = 340.dp),
+            modifier = Modifier.padding(horizontal = 32.dp).widthIn(max = 320.dp).fillMaxWidth(),
         ) {
-            Column(Modifier.width(IntrinsicSize.Max).padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 4.dp)) {
                 Column(Modifier.padding(end = 12.dp)) {
                     if (title != null) {
                         Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
