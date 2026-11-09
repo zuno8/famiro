@@ -8,8 +8,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -141,12 +146,23 @@ private fun DrawScope.ring(color: Color, angle: Float?) {
 fun FamiroDialog(
     onDismiss: () -> Unit,
     buttons: @Composable RowScope.() -> Unit,
-    content: @Composable () -> Unit,
+    title: String? = null,
+    content: (@Composable () -> Unit)? = null,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 24.dp, bottom = 8.dp)) {
-                Box(Modifier.padding(end = 12.dp)) { content() }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.padding(horizontal = 32.dp).widthIn(max = 340.dp),
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max).padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 4.dp)) {
+                Column(Modifier.padding(end = 12.dp)) {
+                    if (title != null) {
+                        Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    if (title != null && content != null) Spacer(Modifier.height(12.dp))
+                    content?.invoke()
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { buttons() }
             }
         }
