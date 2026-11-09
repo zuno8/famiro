@@ -45,4 +45,6 @@
     <string name="recover_expired">リクエストの期限が切れました</string>
     <string name="password_note">このパスワードは大切に保管してください。このスマホの外には送られないため、私たちには復元できません。ペアリング済みの端末でリセットを承認できます。</string>
     <string name="or_code">または Famiro でこのコードを入力</string>
+    <string name="screen_lock">画面ロック</string>
+    <string name="screen_lock_hint">MyEntrance を開けるよう「なし」に設定</string>
 </resources>

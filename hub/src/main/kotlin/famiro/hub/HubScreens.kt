@@ -62,7 +62,7 @@ import famiro.ui.TopBar
 import java.util.Date
 import famiro.ui.R as UiR
 
-data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val relay: Boolean)
+data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean)
 
 data class DoorView(val state: DoorState = DoorState.UNKNOWN, val error: String? = null, val checkedAt: Long? = null)
 
@@ -116,6 +116,7 @@ fun HubHome(
     onPassword: () -> Unit,
     onAccessibility: () -> Unit,
     onBattery: () -> Unit,
+    onScreenLock: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxSize()) {
@@ -132,6 +133,8 @@ fun HubHome(
                 StatusRow(R.string.accessibility, R.string.accessibility_hint, checks.accessibility, onAccessibility)
                 RowDivider()
                 StatusRow(R.string.battery, R.string.battery_hint, checks.battery, onBattery)
+                RowDivider()
+                StatusRow(R.string.screen_lock, R.string.screen_lock_hint, checks.screenLock, onScreenLock)
                 RowDivider()
                 StatusRow(R.string.relay, R.string.relay_hint, checks.relay, null)
             }

@@ -49,4 +49,6 @@
     <string name="recover_expired">The request expired</string>
     <string name="password_note">Keep this password safe. It never leaves this phone, so we cannot recover it. A paired device can approve a reset.</string>
     <string name="or_code">Or enter this code in Famiro</string>
+    <string name="screen_lock">Screen lock</string>
+    <string name="screen_lock_hint">Set to None so the hub can open MyEntrance</string>
 </resources>

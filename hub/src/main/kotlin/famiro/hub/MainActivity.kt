@@ -1,6 +1,7 @@
 package famiro.hub
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -38,7 +39,7 @@ import java.security.GeneralSecurityException
 class MainActivity : ComponentActivity() {
     private enum class Gate { NONE, LIST, ADD, CHANGE }
 
-    private data class Env(val hasPassword: Boolean, val myEntrance: Boolean, val battery: Boolean, val deviceCount: Int)
+    private data class Env(val hasPassword: Boolean, val myEntrance: Boolean, val battery: Boolean, val noScreenLock: Boolean, val deviceCount: Int)
 
     private var env by mutableStateOf<Env?>(null)
     private var working by mutableStateOf(false)
@@ -116,6 +117,7 @@ class MainActivity : ComponentActivity() {
                     myEntrance = env.myEntrance,
                     accessibility = service != null,
                     battery = env.battery,
+                    screenLock = env.noScreenLock,
                     relay = online,
                 ),
                 door = door,
@@ -124,6 +126,7 @@ class MainActivity : ComponentActivity() {
                 onPassword = { openGate(Gate.CHANGE) },
                 onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 onBattery = ::requestUnrestricted,
+                onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
             )
         }
 
@@ -306,6 +309,7 @@ class MainActivity : ComponentActivity() {
             hasPassword = store.hasAdminPassword(),
             myEntrance = MyEntranceScreen.installed(this),
             battery = unrestricted(),
+            noScreenLock = !(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardSecure,
             deviceCount = store.clients().size,
         )
     }
