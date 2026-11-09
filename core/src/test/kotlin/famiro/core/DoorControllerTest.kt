@@ -12,6 +12,7 @@ class FakeScreen(
     private val visible: Boolean = true,
     private val syncAfterReads: Int = 0,
     private val ignoredTaps: Int = 0,
+    private val blindAfterTap: Boolean = false,
 ) : LockScreen {
     var taps = 0
     private var reads = 0
@@ -20,6 +21,7 @@ class FakeScreen(
 
     override suspend fun read(): ScreenState {
         reads++
+        if (blindAfterTap && taps > 0) return ScreenState.NOT_SYNCED
         return if (reads <= syncAfterReads) ScreenState.NOT_SYNCED else state
     }
 
@@ -77,8 +79,15 @@ class DoorControllerTest {
     @Test
     fun givesUpAfterThreeIgnoredTaps() = runTest {
         val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 99)
-        assertEquals(Outcome(DoorState.UNLOCKED, ErrorCode.NOT_CONFIRMED), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED), controller(screen).ensure(DoorState.LOCKED))
         assertEquals(3, screen.taps)
+    }
+
+    @Test
+    fun unreadableAfterTapIsUnknownNotTheOldState() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED, blindAfterTap = true)
+        assertEquals(DoorState.UNKNOWN, controller(screen).ensure(DoorState.UNLOCKED).state)
+        assertEquals(1, screen.taps)
     }
 
     @Test

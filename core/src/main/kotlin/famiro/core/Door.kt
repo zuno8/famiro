@@ -36,19 +36,18 @@ class DoorController(
     suspend fun ensure(target: DoorState): Outcome {
         require(target != DoorState.UNKNOWN)
         if (!screen.open()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
-        var state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
-        if (state == target) return Outcome(state)
+        val start = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
+        if (start == target) return Outcome(start)
 
         repeat(timing.attempts) {
             waitOutCooldown()
-            state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
+            val state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
             if (state == target) return Outcome(state)
             screen.tapToggle()
             lastActuation = clock()
-            state = waitFor(target) ?: state
-            if (state == target) return Outcome(state)
+            if (reached(target)) return Outcome(target)
         }
-        return Outcome(state, ErrorCode.NOT_CONFIRMED)
+        return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED)
     }
 
     private suspend fun waitOutCooldown() {
@@ -66,15 +65,13 @@ class DoorController(
         }
     }
 
-    private suspend fun waitFor(target: DoorState): DoorState? {
+    private suspend fun reached(target: DoorState): Boolean {
         val deadline = clock() + timing.confirmTimeoutMs
-        var last: DoorState? = null
         while (clock() < deadline) {
             delay(timing.pollMs)
-            last = screen.read().toDoorState() ?: last
-            if (last == target) return last
+            if (screen.read().toDoorState() == target) return true
         }
-        return last
+        return false
     }
 
     private fun ScreenState.toDoorState(): DoorState? = when (this) {
