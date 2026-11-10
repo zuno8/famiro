@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import android.text.format.DateUtils
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -269,7 +270,13 @@ fun HubDevices(
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.devices), onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.devices_help),
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                color = palette.muted,
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+            )
             Card {
                 devices.forEach { device ->
                     PhoneRow(device, onRename, onRemove)
@@ -301,11 +308,18 @@ fun QrDialog(qr: Bitmap, code: String, onCancel: () -> Unit) {
         buttons = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(R.string.pair_help),
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(12.dp))
             Surface(shape = RoundedCornerShape(12.dp), color = Color.White) {
                 Image(qr.asImageBitmap(), contentDescription = null, modifier = Modifier.size(224.dp))
             }
-            Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.or_code), fontSize = 13.sp, lineHeight = 16.sp, color = LocalPalette.current.muted)
+            Spacer(Modifier.height(8.dp))
             Text(
                 code,
                 fontSize = 24.sp,
@@ -325,21 +339,17 @@ private fun PhoneRow(phone: PairedClient, onRename: (PairedClient) -> Unit, onRe
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(76.dp)
             .clickable { onRename(phone) }
             .padding(start = 20.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(UiR.drawable.ic_phone), contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
-        Text(
-            phone.name,
-            fontSize = 17.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(phone.name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+            Text(usage(phone), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
+        }
         IconButton(onClick = { onRename(phone) }) {
             Icon(painterResource(UiR.drawable.ic_edit), contentDescription = stringResource(R.string.name), tint = palette.muted, modifier = Modifier.size(20.dp))
         }
@@ -347,6 +357,15 @@ private fun PhoneRow(phone: PairedClient, onRename: (PairedClient) -> Unit, onRe
             Icon(painterResource(UiR.drawable.ic_delete), contentDescription = stringResource(R.string.remove), tint = palette.danger, modifier = Modifier.size(20.dp))
         }
     }
+}
+
+@Composable
+private fun usage(phone: PairedClient): String {
+    val context = LocalContext.current
+    fun time(ms: Long) = DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
+    val used = phone.lastUsedAt?.let { stringResource(R.string.device_used, time(it)) } ?: stringResource(R.string.device_unused)
+    val added = phone.addedAt?.let { stringResource(R.string.device_added, time(it)) } ?: return used
+    return "$added\n$used"
 }
 
 @Composable

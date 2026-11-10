@@ -48,7 +48,11 @@
     <string name="recover_declined">The device declined</string>
     <string name="recover_expired">The request expired</string>
     <string name="password_note">Keep this password safe. It never leaves this phone, so we cannot recover it. A paired device can approve a reset.</string>
-    <string name="or_code">Or enter this code in Famiro</string>
     <string name="screen_lock">Screen lock</string>
     <string name="screen_lock_hint">Set to None so the hub can open MyEntrance</string>
+    <string name="devices_help">Add or remove devices here. Remove devices you no longer use or don\'t recognize.</string>
+    <string name="pair_help">Scan the QR code or enter the code in Famiro to pair</string>
+    <string name="device_added">Added %1$s</string>
+    <string name="device_used">Last used %1$s</string>
+    <string name="device_unused">Not used yet</string>
 </resources>
