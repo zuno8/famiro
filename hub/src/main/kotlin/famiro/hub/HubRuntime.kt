@@ -51,6 +51,7 @@ class HubRuntime(
     private val resets = ResetDesk(clock)
     private val handler = CommandHandler(
         store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey, resets, ::onResetAnswer,
+        onAdmitted = store::markUsed,
     )
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private var relay: Relay? = null

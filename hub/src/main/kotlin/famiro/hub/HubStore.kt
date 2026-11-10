@@ -37,13 +37,14 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
 
     @Synchronized
     fun addClient(client: PairedClient) {
-        write(KEY_CLIENTS, clients().filterNot { it.clientId == client.clientId } + client)
+        val added = PairedClient(client.clientId, client.publicKey, client.name, client.addedAt ?: System.currentTimeMillis())
+        write(KEY_CLIENTS, clients().filterNot { it.clientId == client.clientId } + added)
         write(KEY_REVOKED, revoked().filterNot { it.clientId == client.clientId })
     }
 
     @Synchronized
     fun renameClient(clientId: String, name: String) {
-        write(KEY_CLIENTS, clients().map { if (it.clientId == clientId) PairedClient(it.clientId, it.publicKey, name) else it })
+        write(KEY_CLIENTS, clients().map { if (it.clientId == clientId) PairedClient(it.clientId, it.publicKey, name, it.addedAt) else it })
     }
 
     @Synchronized
@@ -51,7 +52,11 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
         val removed = clients().filter { it.clientId == clientId }
         write(KEY_CLIENTS, clients().filterNot { it.clientId == clientId })
         write(KEY_REVOKED, (revoked().filterNot { it.clientId == clientId } + removed).takeLast(REVOKED_MAX))
-        prefs.edit().remove(seqKey(clientId)).apply()
+        prefs.edit().remove(seqKey(clientId)).remove(usedKey(clientId)).apply()
+    }
+
+    fun markUsed(clientId: String) {
+        prefs.edit().putLong(usedKey(clientId), System.currentTimeMillis()).apply()
     }
 
     override fun publicKey(clientId: String): ByteArray? = client(clientId)?.publicKey
@@ -97,7 +102,14 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
         val array = JSONArray(prefs.getString(key, "[]"))
         return (0 until array.length()).map { i ->
             val o = array.getJSONObject(i)
-            PairedClient(o.getString("id"), B64.decode(o.getString("pub")), o.getString("name"))
+            val id = o.getString("id")
+            PairedClient(
+                id,
+                B64.decode(o.getString("pub")),
+                o.getString("name"),
+                o.optLong("added").takeIf { it > 0 },
+                prefs.getLong(usedKey(id), 0).takeIf { it > 0 },
+            )
         }
     }
 
@@ -109,7 +121,8 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
                 JSONObject()
                     .put("id", it.clientId)
                     .put("pub", B64.encode(it.publicKey))
-                    .put("name", it.name),
+                    .put("name", it.name)
+                    .put("added", it.addedAt ?: 0),
             )
         }
         prefs.edit().putString(key, array.toString()).commit()
@@ -121,6 +134,8 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
     }
 
     private fun seqKey(clientId: String) = "seq.$clientId"
+
+    private fun usedKey(clientId: String) = "used.$clientId"
 
     companion object {
         private const val KEY_PRIVATE = "hub.private"
