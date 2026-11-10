@@ -1,6 +1,7 @@
 package famiro.core
 
 import kotlinx.coroutines.test.TestScope
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -18,6 +19,10 @@ class CommandHandlerTest {
     private val outcomes = mutableListOf<Outcome>()
     private val removed = mutableMapOf<String, ByteArray>()
     private val admitted = mutableListOf<String>()
+    private val signing = Ed25519PrivateKeyParameters(Crypto.random)
+    private val licenseStore = object : LicenseStore {
+        override var license: String? = null
+    }
 
     private fun TestScope.handler(screen: FakeScreen) = CommandHandler(
         hub = hub,
@@ -29,10 +34,12 @@ class CommandHandlerTest {
         onOutcome = outcomes::add,
         revoked = { removed[it] },
         onAdmitted = admitted::add,
+        licensing = Licensing(signing.generatePublicKey().encoded, homeId, licenseStore),
+        version = "1.2.3",
     )
 
-    private fun TestScope.command(op: Op, seq: Long, channel: Channel = clientChannel): Envelope =
-        channel.seal(Direction.C2H, WireJson.encodeToString(Command.serializer(), Command(op, seq, currentTime)).toByteArray())
+    private fun TestScope.command(op: Op, seq: Long, channel: Channel = clientChannel, license: String? = null): Envelope =
+        channel.seal(Direction.C2H, WireJson.encodeToString(Command.serializer(), Command(op, seq, currentTime, license = license)).toByteArray())
 
     private fun reply(envelope: Envelope): Reply =
         WireJson.decodeFromString(Reply.serializer(), clientChannel.open(envelope, Direction.H2C).decodeToString())
@@ -41,7 +48,7 @@ class CommandHandlerTest {
     fun unlockRoundTrip() = runTest {
         val screen = FakeScreen(ScreenState.LOCKED)
         val answer = reply(handler(screen).handle(command(Op.UNLOCK, 1))!!)
-        assertEquals(Reply(1, ResultCode.OK, DoorState.UNLOCKED, null, answer.ts), answer)
+        assertEquals(Reply(1, ResultCode.OK, DoorState.UNLOCKED, null, answer.ts, hub = "1.2.3"), answer)
         assertEquals(1, screen.taps)
     }
 
@@ -118,5 +125,32 @@ class CommandHandlerTest {
         removed.putAll(paired)
         paired.clear()
         assertNull(handler(FakeScreen(ScreenState.LOCKED)).handle(old))
+    }
+
+    @Test
+    fun repliesCarryHubVersionAndUnpaid() = runTest {
+        val answer = reply(handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.STATUS, 1))!!)
+        assertEquals("1.2.3", answer.hub)
+        assertEquals(false, answer.paid)
+    }
+
+    @Test
+    fun validLicenseMakesRepliesPaid() = runTest {
+        val hubHandler = handler(FakeScreen(ScreenState.LOCKED))
+        val token = License.sign(LicenseClaims(License.homeHash(homeId), License.PRODUCT, 1L), signing.encoded)
+        val installed = reply(hubHandler.handle(command(Op.LICENSE, 1, license = token))!!)
+        assertEquals(ResultCode.OK, installed.result)
+        assertEquals(true, installed.paid)
+        assertEquals(true, reply(hubHandler.handle(command(Op.STATUS, 2))!!).paid)
+    }
+
+    @Test
+    fun badLicenseIsRefusedAndNotStored() = runTest {
+        val hubHandler = handler(FakeScreen(ScreenState.LOCKED))
+        val foreign = License.sign(LicenseClaims(License.homeHash("other"), License.PRODUCT, 1L), signing.encoded)
+        val answer = reply(hubHandler.handle(command(Op.LICENSE, 1, license = foreign))!!)
+        assertEquals(ErrorCode.BAD_LICENSE, answer.error)
+        assertEquals(false, answer.paid)
+        assertNull(licenseStore.license)
     }
 }

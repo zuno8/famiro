@@ -28,6 +28,7 @@ enum class Op {
     @SerialName("unlock") UNLOCK,
     @SerialName("approve_reset") APPROVE_RESET,
     @SerialName("decline_reset") DECLINE_RESET,
+    @SerialName("license") LICENSE,
 }
 
 @Serializable
@@ -50,10 +51,11 @@ object ErrorCode {
     const val BUSY = "busy"
     const val REVOKED = "revoked"
     const val NO_REQUEST = "no_request"
+    const val BAD_LICENSE = "bad_license"
 }
 
 @Serializable
-data class Command(val op: Op, val seq: Long, val ts: Long, val ref: String? = null)
+data class Command(val op: Op, val seq: Long, val ts: Long, val ref: String? = null, val license: String? = null)
 
 @Serializable
 data class Reply(
@@ -62,6 +64,8 @@ data class Reply(
     val state: DoorState,
     val error: String? = null,
     val ts: Long,
+    val paid: Boolean = false,
+    val hub: String? = null,
 )
 
 @Serializable

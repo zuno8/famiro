@@ -20,6 +20,8 @@ class CommandHandler(
     private val resets: ResetDesk? = null,
     private val onReset: (approved: Boolean) -> Unit = {},
     private val onAdmitted: (clientId: String) -> Unit = {},
+    private val licensing: Licensing? = null,
+    private val version: String? = null,
 ) {
     private val running = Mutex()
 
@@ -31,6 +33,9 @@ class CommandHandler(
         onAdmitted(envelope.client)
         if (command.op == Op.APPROVE_RESET || command.op == Op.DECLINE_RESET) {
             return seal(channel, command, answerReset(envelope.client, command))
+        }
+        if (command.op == Op.LICENSE) {
+            return seal(channel, command, installLicense(command))
         }
 
         val outcome = if (running.tryLock()) {
@@ -53,6 +58,12 @@ class CommandHandler(
         return Outcome(DoorState.UNKNOWN)
     }
 
+    private fun installLicense(command: Command): Outcome {
+        val token = command.license ?: return Outcome(DoorState.UNKNOWN, ErrorCode.BAD_LICENSE)
+        if (licensing?.install(token) != true) return Outcome(DoorState.UNKNOWN, ErrorCode.BAD_LICENSE)
+        return Outcome(DoorState.UNKNOWN)
+    }
+
     private fun revokedReply(envelope: Envelope): Envelope? {
         val key = revoked.publicKey(envelope.client) ?: return null
         val channel = Channel.forHub(hub, homeId, key)
@@ -68,6 +79,8 @@ class CommandHandler(
             state = outcome.state,
             error = outcome.error,
             ts = clock(),
+            paid = licensing?.paid == true,
+            hub = version,
         )
         return channel.seal(Direction.H2C, WireJson.encodeToString(Reply.serializer(), reply).toByteArray())
     }
@@ -88,7 +101,7 @@ class CommandHandler(
         Op.STATUS -> door.status()
         Op.LOCK -> door.ensure(DoorState.LOCKED)
         Op.UNLOCK -> door.ensure(DoorState.UNLOCKED)
-        Op.APPROVE_RESET, Op.DECLINE_RESET -> Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
+        Op.APPROVE_RESET, Op.DECLINE_RESET, Op.LICENSE -> Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
     }
 }
 
