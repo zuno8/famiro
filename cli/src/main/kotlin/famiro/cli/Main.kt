@@ -7,6 +7,8 @@ import com.google.zxing.common.HybridBinarizer
 import famiro.core.B64
 import famiro.core.ClientSession
 import famiro.core.KeyPair
+import famiro.core.License
+import famiro.core.LicenseClaims
 import famiro.core.Mailbox
 import famiro.core.Op
 import famiro.core.PairingCode
@@ -14,6 +16,7 @@ import famiro.core.PairingOffer
 import famiro.core.Reply
 import famiro.core.ResultCode
 import java.io.File
+import java.util.Base64
 import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
@@ -21,6 +24,7 @@ private const val USAGE = """usage:
   famiro pair <famiro://pair?... | qr.png | hub code> <device name>
   famiro status | lock | unlock
   famiro approve-reset         approve the hub's pending admin password reset
+  famiro license <key.pem>     sign a license for the paired home and send it to the hub
 
 env: FAMIRO_PROJECT, FAMIRO_DATABASE, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.famiro/client.json)"""
 
@@ -39,6 +43,7 @@ fun main(args: Array<String>) {
         "lock" -> send(rest, stateFile, Op.LOCK)
         "unlock" -> send(rest, stateFile, Op.UNLOCK)
         "approve-reset" -> approveReset(rest, stateFile)
+        "license" -> license(rest, stateFile, File(args.getOrNull(1) ?: fail(USAGE)))
         else -> fail(USAGE)
     }
 }
@@ -60,16 +65,24 @@ private fun pair(rest: FirestoreRest, stateFile: StateFile, source: String, name
     println(if (ack.result == ResultCode.OK) "paired" else "pairing failed")
 }
 
-private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op) {
+private fun license(rest: FirestoreRest, stateFile: StateFile, keyFile: File) {
+    val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
+    val seed = Base64.getMimeDecoder().decode(keyFile.readLines().filterNot { it.startsWith("-----") }.joinToString("")).takeLast(32)
+    val claims = LicenseClaims(License.homeHash(saved.home), License.PRODUCT, System.currentTimeMillis())
+    send(rest, stateFile, Op.LICENSE, License.sign(claims, seed.toByteArray()))
+}
+
+private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op, license: String? = null) {
     val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
     val firebase = rest.refresh(saved.uid, saved.refreshToken)
     val seq = ClientSession.nextSeq(saved.seq, System.currentTimeMillis())
     val state = saved.copy(refreshToken = firebase.refreshToken, seq = seq)
     stateFile.save(state)
     val session = session(state)
-    rest.put(firebase, session.commandId, session.command(op, seq, System.currentTimeMillis()))
+    rest.put(firebase, session.commandId, session.command(op, seq, System.currentTimeMillis(), license = license))
     val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
-    println(listOfNotNull(reply.state.name.lowercase(), reply.error).joinToString(" · "))
+    val paid = if (reply.paid) "paid" else "unpaid"
+    println(listOfNotNull(reply.state.name.lowercase(), reply.error, paid, reply.hub?.let { "hub $it" }).joinToString(" · "))
     if (reply.error != null) exitProcess(2)
 }
 
