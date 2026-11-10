@@ -55,4 +55,5 @@
     <string name="device_added">Added %1$s</string>
     <string name="device_used">Last used %1$s</string>
     <string name="device_unused">Not used yet</string>
+    <string name="add_blocked">Fix the items under Status first</string>
 </resources>

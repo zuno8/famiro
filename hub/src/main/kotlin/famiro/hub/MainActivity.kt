@@ -102,20 +102,15 @@ class MainActivity : ComponentActivity() {
         }
 
         if (unlocked) BackHandler(onBack = ::lock)
+        val checks = checks(env, accessibility = service != null, online = online)
         HubHome(
-            checks = Checks(
-                myEntrance = env.myEntrance,
-                accessibility = service != null,
-                battery = env.battery,
-                screenLock = env.noScreenLock,
-                relay = online,
-            ),
+            checks = checks,
             door = door,
             deviceCount = env.deviceCount,
             devices = if (unlocked) {
                 DevicesPanel(
                     devices = devices,
-                    canAdd = online,
+                    canAdd = checks.ready,
                     onAdd = ::startAdding,
                     onRename = { naming = it },
                     onRemove = { removing = it },
@@ -123,7 +118,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 null
             },
-            onDevices = { if (unlocked) lock() else openGate(if (env.deviceCount == 0) Gate.ADD else Gate.LIST) },
+            onDevices = { if (unlocked) lock() else openGate(if (env.deviceCount == 0 && checks.ready) Gate.ADD else Gate.LIST) },
             onPassword = { openGate(Gate.CHANGE) },
             onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             onBattery = ::requestUnrestricted,
@@ -277,8 +272,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun checks(env: Env, accessibility: Boolean, online: Boolean) =
+        Checks(env.myEntrance, accessibility, env.battery, env.noScreenLock, online)
+
     private fun startAdding() {
         val runtime = MyEntranceService.current?.runtime ?: return
+        val env = env ?: return
+        if (!checks(env, accessibility = true, online = runtime.online.value).ready) return
         val (uri, shortCode) = runtime.openPairing()
         code = shortCode
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

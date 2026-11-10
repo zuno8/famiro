@@ -51,4 +51,5 @@
     <string name="device_added">追加 %1$s</string>
     <string name="device_used">最終使用 %1$s</string>
     <string name="device_unused">未使用</string>
+    <string name="add_blocked">先に「状態」の項目を解決してください</string>
 </resources>

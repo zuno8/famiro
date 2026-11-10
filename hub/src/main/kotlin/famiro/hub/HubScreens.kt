@@ -67,7 +67,9 @@ import famiro.ui.TopBar
 import java.util.Date
 import famiro.ui.R as UiR
 
-data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean)
+data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean) {
+    val ready: Boolean get() = myEntrance && accessibility && battery && screenLock && relay
+}
 
 data class DoorView(val state: DoorState = DoorState.UNKNOWN, val error: String? = null, val checkedAt: Long? = null)
 
@@ -131,7 +133,7 @@ fun HubHome(
             Spacer(Modifier.height(8.dp))
             DoorStrip(door)
             Spacer(Modifier.height(16.dp))
-            DevicesCard(deviceCount, devices, onToggle = onDevices)
+            DevicesCard(deviceCount, checks.ready, devices, onToggle = onDevices)
             SectionTitle(stringResource(R.string.status))
             Card {
                 StatusRow(R.string.myentrance, R.string.myentrance_hint, checks.myEntrance, null)
@@ -249,7 +251,7 @@ class DevicesPanel(
 )
 
 @Composable
-private fun DevicesCard(count: Int, panel: DevicesPanel?, onToggle: () -> Unit) {
+private fun DevicesCard(count: Int, ready: Boolean, panel: DevicesPanel?, onToggle: () -> Unit) {
     val palette = LocalPalette.current
     Card {
         Row(
@@ -269,7 +271,7 @@ private fun DevicesCard(count: Int, panel: DevicesPanel?, onToggle: () -> Unit) 
             }
             when {
                 panel != null -> Chevron(-90f)
-                count == 0 -> IconBadge(UiR.drawable.ic_add, palette.accent, 40.dp)
+                count == 0 -> IconBadge(UiR.drawable.ic_add, if (ready) palette.accent else palette.muted, 40.dp)
                 else -> {
                     Icon(painterResource(UiR.drawable.ic_lock), contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
@@ -310,7 +312,7 @@ private fun DeviceList(panel: DevicesPanel) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .clickable(enabled = panel.canAdd, onClick = panel.onAdd)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -318,7 +320,10 @@ private fun DeviceList(panel: DevicesPanel) {
         val tint = if (panel.canAdd) palette.accent else palette.muted
         Icon(painterResource(UiR.drawable.ic_add), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
-        Text(stringResource(R.string.add_device), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = tint)
+        Column {
+            Text(stringResource(R.string.add_device), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = tint)
+            if (!panel.canAdd) Text(stringResource(R.string.add_blocked), fontSize = 13.sp, lineHeight = 18.sp, color = palette.unlocked)
+        }
     }
 }
 
