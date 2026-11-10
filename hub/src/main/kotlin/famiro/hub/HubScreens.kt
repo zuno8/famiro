@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import android.text.format.DateUtils
@@ -369,14 +370,17 @@ private fun usage(phone: PairedClient): String {
     return "$added\n$used"
 }
 
+private val CardShape = RoundedCornerShape(24.dp)
+
 @Composable
 private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = CardShape,
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
+            .clip(CardShape)
             .then(modifier),
     ) { Column { content() } }
 }
