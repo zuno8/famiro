@@ -43,6 +43,7 @@ android {
             buildConfigField("String", "FIREBASE_APP_ID", "\"REMOVED\"")
             buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
             buildConfigField("String", "FIRESTORE_DATABASE", "\"famiro\"")
+            buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"oWgNCLzIFx03lMK909HBPtSwHTUkl86PP9RJP-KwCeI\"")
         }
         create("prod") {
             dimension = "env"
@@ -50,6 +51,7 @@ android {
             buildConfigField("String", "FIREBASE_APP_ID", "\"REMOVED\"")
             buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
             buildConfigField("String", "FIRESTORE_DATABASE", "\"(default)\"")
+            buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"sSGBD7j4n9Il6N5W_Wa6OSZLrkeD6PlWhjFHPQllQB8\"")
         }
     }
 

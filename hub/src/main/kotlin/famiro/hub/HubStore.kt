@@ -5,6 +5,7 @@ import famiro.core.Allowlist
 import famiro.core.B64
 import famiro.core.Crypto
 import famiro.core.KeyPair
+import famiro.core.LicenseStore
 import famiro.core.LockoutStore
 import famiro.core.PairedClient
 import famiro.core.Pairing
@@ -14,7 +15,7 @@ import org.json.JSONObject
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
+class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseStore {
     private val prefs = context.getSharedPreferences("famiro", Context.MODE_PRIVATE)
 
     val keyPair: KeyPair by lazy {
@@ -78,6 +79,12 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
         get() = prefs.getLong(KEY_LAST_FAILURE, 0)
         set(value) {
             prefs.edit().putLong(KEY_LAST_FAILURE, value).commit()
+        }
+
+    override var license: String?
+        get() = prefs.getString(KEY_LICENSE, null)
+        set(value) {
+            prefs.edit().putString(KEY_LICENSE, value).commit()
         }
 
     fun clearAdminPassword() {
@@ -144,6 +151,7 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore {
         private const val KEY_REVOKED = "revoked"
         private const val REVOKED_MAX = 20
         private const val KEY_ADMIN = "admin"
+        private const val KEY_LICENSE = "license"
         private const val KEY_FAILURES = "admin.failures"
         private const val KEY_LAST_FAILURE = "admin.lastFailure"
         private const val PBKDF2_ROUNDS = 120_000

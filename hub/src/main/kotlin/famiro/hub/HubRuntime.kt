@@ -7,9 +7,11 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import famiro.core.B64
 import famiro.core.CommandHandler
 import famiro.core.DoorController
 import famiro.core.Envelope
+import famiro.core.Licensing
 import famiro.core.Outcome
 import famiro.core.PairedClient
 import famiro.core.PairingCode
@@ -52,6 +54,8 @@ class HubRuntime(
     private val handler = CommandHandler(
         store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey, resets, ::onResetAnswer,
         onAdmitted = store::markUsed,
+        licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store),
+        version = BuildConfig.VERSION_NAME,
     )
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private var relay: Relay? = null
