@@ -371,9 +371,6 @@ private fun PhoneRow(phone: PairedClient, onRename: (PairedClient) -> Unit, onRe
             Text(phone.name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             Text(usage(phone), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
         }
-        IconButton(onClick = { onRename(phone) }) {
-            Icon(painterResource(UiR.drawable.ic_edit), contentDescription = stringResource(R.string.name), tint = palette.muted, modifier = Modifier.size(20.dp))
-        }
         IconButton(onClick = { onRemove(phone) }) {
             Icon(painterResource(UiR.drawable.ic_delete), contentDescription = stringResource(R.string.remove), tint = palette.danger, modifier = Modifier.size(20.dp))
         }
