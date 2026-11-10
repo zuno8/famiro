@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import android.text.format.DateUtils
@@ -116,6 +117,7 @@ fun HubHome(
     checks: Checks,
     door: DoorView,
     deviceCount: Int,
+    devices: DevicesPanel?,
     onDevices: () -> Unit,
     onPassword: () -> Unit,
     onAccessibility: () -> Unit,
@@ -129,7 +131,7 @@ fun HubHome(
             Spacer(Modifier.height(8.dp))
             DoorStrip(door)
             Spacer(Modifier.height(16.dp))
-            DevicesCard(deviceCount, onClick = onDevices)
+            DevicesCard(deviceCount, devices, onToggle = onDevices)
             SectionTitle(stringResource(R.string.status))
             Card {
                 StatusRow(R.string.myentrance, R.string.myentrance_hint, checks.myEntrance, null)
@@ -238,11 +240,26 @@ private fun DoorStrip(door: DoorView) {
     }
 }
 
+class DevicesPanel(
+    val devices: List<PairedClient>,
+    val canAdd: Boolean,
+    val onAdd: () -> Unit,
+    val onRename: (PairedClient) -> Unit,
+    val onRemove: (PairedClient) -> Unit,
+)
+
 @Composable
-private fun DevicesCard(count: Int, onClick: () -> Unit) {
+private fun DevicesCard(count: Int, panel: DevicesPanel?, onToggle: () -> Unit) {
     val palette = LocalPalette.current
-    Card(Modifier.clickable(onClick = onClick)) {
-        Row(Modifier.padding(horizontal = 20.dp).height(104.dp), verticalAlignment = Alignment.CenterVertically) {
+    Card {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(104.dp)
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             IconBadge(UiR.drawable.ic_phone, palette.accent, 40.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
@@ -250,58 +267,58 @@ private fun DevicesCard(count: Int, onClick: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text(pluralStringResource(R.plurals.paired_count, count, count), fontSize = 15.sp, color = palette.muted)
             }
-            if (count == 0) {
-                IconBadge(UiR.drawable.ic_add, palette.accent, 40.dp)
-            } else {
-                Icon(painterResource(UiR.drawable.ic_lock), contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(24.dp))
+            when {
+                panel != null -> Chevron(-90f)
+                count == 0 -> IconBadge(UiR.drawable.ic_add, palette.accent, 40.dp)
+                else -> {
+                    Icon(painterResource(UiR.drawable.ic_lock), contentDescription = null, tint = palette.muted, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Chevron(90f)
+                }
             }
         }
+        if (panel != null) DeviceList(panel)
     }
 }
 
 @Composable
-fun HubDevices(
-    devices: List<PairedClient>,
-    canAdd: Boolean,
-    onAdd: () -> Unit,
-    onRename: (PairedClient) -> Unit,
-    onRemove: (PairedClient) -> Unit,
-    onBack: () -> Unit,
-) {
+private fun Chevron(degrees: Float) {
+    Icon(
+        painterResource(UiR.drawable.ic_chevron),
+        contentDescription = null,
+        tint = LocalPalette.current.muted,
+        modifier = Modifier.size(24.dp).rotate(degrees),
+    )
+}
+
+@Composable
+private fun DeviceList(panel: DevicesPanel) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.devices), onBack = onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.devices_help),
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
-                color = palette.muted,
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
-            )
-            Card {
-                devices.forEach { device ->
-                    PhoneRow(device, onRename, onRemove)
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = palette.muted.copy(alpha = 0.15f))
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .clickable(enabled = canAdd, onClick = onAdd)
-                        .padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val tint = if (canAdd) palette.accent else palette.muted
-                    Icon(painterResource(UiR.drawable.ic_add), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(stringResource(R.string.add_device), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = tint)
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-        }
+    RowDivider()
+    Text(
+        stringResource(R.string.devices_help),
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = palette.muted,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+    )
+    panel.devices.forEach { device ->
+        RowDivider()
+        PhoneRow(device, panel.onRename, panel.onRemove)
+    }
+    RowDivider()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clickable(enabled = panel.canAdd, onClick = panel.onAdd)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val tint = if (panel.canAdd) palette.accent else palette.muted
+        Icon(painterResource(UiR.drawable.ic_add), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(stringResource(R.string.add_device), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = tint)
     }
 }
 

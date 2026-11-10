@@ -101,34 +101,34 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        if (unlocked) {
-            BackHandler(onBack = ::lock)
-            HubDevices(
-                devices = devices,
-                canAdd = online,
-                onAdd = ::startAdding,
-                onRename = { naming = it },
-                onRemove = { removing = it },
-                onBack = ::lock,
-            )
-        } else {
-            HubHome(
-                checks = Checks(
-                    myEntrance = env.myEntrance,
-                    accessibility = service != null,
-                    battery = env.battery,
-                    screenLock = env.noScreenLock,
-                    relay = online,
-                ),
-                door = door,
-                deviceCount = env.deviceCount,
-                onDevices = { openGate(if (env.deviceCount == 0) Gate.ADD else Gate.LIST) },
-                onPassword = { openGate(Gate.CHANGE) },
-                onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                onBattery = ::requestUnrestricted,
-                onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
-            )
-        }
+        if (unlocked) BackHandler(onBack = ::lock)
+        HubHome(
+            checks = Checks(
+                myEntrance = env.myEntrance,
+                accessibility = service != null,
+                battery = env.battery,
+                screenLock = env.noScreenLock,
+                relay = online,
+            ),
+            door = door,
+            deviceCount = env.deviceCount,
+            devices = if (unlocked) {
+                DevicesPanel(
+                    devices = devices,
+                    canAdd = online,
+                    onAdd = ::startAdding,
+                    onRename = { naming = it },
+                    onRemove = { removing = it },
+                )
+            } else {
+                null
+            },
+            onDevices = { if (unlocked) lock() else openGate(if (env.deviceCount == 0) Gate.ADD else Gate.LIST) },
+            onPassword = { openGate(Gate.CHANGE) },
+            onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+            onBattery = ::requestUnrestricted,
+            onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
+        )
 
         if (gate != Gate.NONE) {
             LaunchedEffect(gate) {
