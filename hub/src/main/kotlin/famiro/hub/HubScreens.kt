@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -425,7 +427,12 @@ fun PasswordDialog(
                 PasswordMode.CHANGE -> current.isNotEmpty() && fresh.isNotEmpty()
                 PasswordMode.CHANGE_TRUSTED -> fresh.isNotEmpty()
             }
-            TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = filled && !busy && lockedSeconds == 0) { Text(stringResource(R.string.ok)) }
+            TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = filled && !busy && lockedSeconds == 0) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.ok), modifier = Modifier.alpha(if (busy) 0f else 1f))
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                }
+            }
         },
     ) {
         Column {
