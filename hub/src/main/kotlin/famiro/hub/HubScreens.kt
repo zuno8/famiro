@@ -381,9 +381,9 @@ private fun PhoneRow(phone: PairedClient, onRename: (PairedClient) -> Unit, onRe
 private fun usage(phone: PairedClient): String {
     val context = LocalContext.current
     fun time(ms: Long) = DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH)
-    val used = phone.lastUsedAt?.let { stringResource(R.string.device_used, time(it)) } ?: stringResource(R.string.device_unused)
-    val added = phone.addedAt?.let { stringResource(R.string.device_added, time(it)) } ?: return used
-    return "$added\n$used"
+    val used = phone.lastUsedAt?.let { stringResource(R.string.device_used, time(it)) }
+    val added = phone.addedAt?.let { stringResource(R.string.device_added, time(it)) } ?: return used.orEmpty()
+    return "$added\n${used ?: stringResource(R.string.device_unused)}"
 }
 
 private val CardShape = RoundedCornerShape(24.dp)
