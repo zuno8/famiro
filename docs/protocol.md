@@ -54,8 +54,11 @@ Command, client to hub:
 Reply, hub to client:
 
 ```json
-{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000 }
+{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "hub": "0.1.0" }
 ```
+
+`paid` (omitted when false) says the hub holds a valid license; `hub` is the hub app version.
+Both sides ignore fields they do not know.
 
 ## Mailbox
 
@@ -113,6 +116,15 @@ device; the hub writes an `h2c` envelope with `{ "ref", "code" (4 digits), "ts" 
 5 minutes, can answer. Approval clears the password; pairings stay. With no paired devices the
 hub allows setting a new password directly.
 
+## License
+
+A license is `base64url(payload) + "." + base64url(Ed25519 signature over payload)`, payload
+`{ "home": base64url(SHA-256(homeId)), "product": "famiro", "issued": <ms> }`. The client sends it
+with `{ "op": "license", "license": "<token>" }`. The hub checks the signature against the public
+key built into its app (one key per environment), the product and its own home hash, stores it,
+and from then on sets `paid` in every reply. A license for another home or another key is
+refused with `bad_license`.
+
 ## Error codes
 
 | Code | Meaning |
@@ -123,3 +135,4 @@ hub allows setting a new password directly.
 | `busy` | another command is running |
 | `revoked` | the device was removed on the hub |
 | `no_request` | no matching reset request (wrong device, expired or answered) |
+| `bad_license` | the license is missing, malformed, for another home or not signed by our key |
