@@ -192,8 +192,9 @@ private fun StatusRow(label: Int, hint: Int, ok: Boolean, onFix: (() -> Unit)?) 
             Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
             Text(stringResource(hint), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
         }
-        Box(Modifier.width(28.dp), contentAlignment = Alignment.CenterEnd) {
-            if (actionable) Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
+        if (actionable) {
+            Spacer(Modifier.width(6.dp))
+            Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
         }
     }
 }
