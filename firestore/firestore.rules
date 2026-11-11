@@ -20,6 +20,19 @@ service cloud.firestore {
         && data.expireAt < request.time + duration.value(10, 'm');
     }
 
+    function validStat(data) {
+      return data.keys().hasOnly(['home', 'platform', 'day'])
+        && data.home is string
+        && data.home.matches('^[A-Za-z0-9_-]{43}$')
+        && data.platform in ['ios', 'android', 'other']
+        && data.day is string
+        && data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    match /stats/{id} {
+      allow create: if signedIn() && validStat(request.resource.data);
+    }
+
     match /mailbox/{id} {
       allow get, delete: if signedIn() && mailboxId(id);
       allow create, update: if signedIn() && mailboxId(id) && validMessage(request.resource.data);

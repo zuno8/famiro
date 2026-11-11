@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
+import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 const HOME = "H".repeat(22);
@@ -97,5 +97,37 @@ describe("mailbox", () => {
   it("other collections are closed", async () => {
     await assertFails(setDoc(doc(user(), "homes/h1"), { hubUid: "x" }));
     await assertFails(getDoc(doc(user(), "homes/h1")));
+  });
+});
+
+describe("stats", () => {
+  const stat = (extra: Record<string, unknown> = {}) => ({
+    home: "h".repeat(43),
+    platform: "ios",
+    day: "2026-11-24",
+    ...extra,
+  });
+
+  it("a signed-in hub adds a pairing record", async () => {
+    await assertSucceeds(addDoc(collection(user(), "stats"), stat()));
+  });
+
+  it("only the three fields with known values are accepted", async () => {
+    await assertFails(addDoc(collection(user(), "stats"), stat({ name: "Khai's iPhone" })));
+    await assertFails(addDoc(collection(user(), "stats"), stat({ platform: "windows" })));
+    await assertFails(addDoc(collection(user(), "stats"), stat({ home: "short" })));
+    await assertFails(addDoc(collection(user(), "stats"), stat({ day: "yesterday" })));
+    await assertFails(addDoc(collection(anon(), "stats"), stat()));
+  });
+
+  it("records cannot be read, changed or deleted from the apps", async () => {
+    const id = "s1";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `stats/${id}`), stat());
+    });
+    await assertFails(getDoc(doc(user(), `stats/${id}`)));
+    await assertFails(getDocs(collection(user(), "stats")));
+    await assertFails(setDoc(doc(user(), `stats/${id}`), stat({ platform: "android" })));
+    await assertFails(deleteDoc(doc(user(), `stats/${id}`)));
   });
 });
