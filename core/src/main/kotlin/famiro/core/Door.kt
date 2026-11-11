@@ -16,7 +16,6 @@ data class DoorTiming(
     val pollMs: Long = 2_000,
     val syncTimeoutMs: Long = 40_000,
     val confirmTimeoutMs: Long = 22_000,
-    val attempts: Int = 3,
     val cooldownMs: Long = 15_000,
 )
 
@@ -39,15 +38,12 @@ class DoorController(
         val start = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
         if (start == target) return Outcome(start)
 
-        repeat(timing.attempts) {
-            waitOutCooldown()
-            val state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
-            if (state == target) return Outcome(state)
-            screen.tapToggle()
-            lastActuation = clock()
-            if (reached(target)) return Outcome(target)
-        }
-        return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED)
+        waitOutCooldown()
+        val state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
+        if (state == target) return Outcome(state)
+        screen.tapToggle()
+        lastActuation = clock()
+        return if (reached(target)) Outcome(target) else Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED)
     }
 
     private suspend fun waitOutCooldown() {

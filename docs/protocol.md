@@ -131,7 +131,7 @@ refused with `bad_license`.
 |---|---|
 | `not_synced` | MyEntrance could not reach the lock over BLE |
 | `app_unavailable` | MyEntrance lock view did not appear |
-| `not_confirmed` | the door did not reach the target state after retries |
+| `not_confirmed` | the door did not reach the target state after one tap; the hub never taps again |
 | `busy` | another command is running |
 | `revoked` | the device was removed on the hub |
 | `no_request` | no matching reset request (wrong device, expired or answered) |

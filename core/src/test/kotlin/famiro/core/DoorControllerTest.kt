@@ -70,17 +70,10 @@ class DoorControllerTest {
     }
 
     @Test
-    fun ignoredFirstTapIsRetried() = runTest {
+    fun ignoredTapIsNotConfirmedAndNeverRetried() = runTest {
         val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 1)
-        assertEquals(Outcome(DoorState.LOCKED), controller(screen).ensure(DoorState.LOCKED))
-        assertEquals(2, screen.taps)
-    }
-
-    @Test
-    fun givesUpAfterThreeIgnoredTaps() = runTest {
-        val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 99)
         assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED), controller(screen).ensure(DoorState.LOCKED))
-        assertEquals(3, screen.taps)
+        assertEquals(1, screen.taps)
     }
 
     @Test
@@ -99,14 +92,5 @@ class DoorControllerTest {
         assertEquals(Outcome(DoorState.LOCKED), door.ensure(DoorState.LOCKED))
         assertEquals(2, screen.taps)
         assertTrue(currentTime - firstTapAt >= DoorTiming().cooldownMs)
-    }
-
-    @Test
-    fun retriesNeverTapInsideTheCooldown() = runTest {
-        val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 1)
-        val start = currentTime
-        assertEquals(Outcome(DoorState.LOCKED), controller(screen).ensure(DoorState.LOCKED))
-        assertEquals(2, screen.taps)
-        assertTrue(currentTime - start >= DoorTiming().cooldownMs)
     }
 }
