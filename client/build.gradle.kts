@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+fun relay(name: String) = "\"${providers.gradleProperty("famiro.$name").getOrElse("")}\""
+
 android {
     namespace = "famiro.client"
     compileSdk = 37
@@ -39,17 +41,17 @@ android {
     productFlavors {
         create("staging") {
             dimension = "env"
-            buildConfigField("String", "FIREBASE_PROJECT_ID", "\"sugu-staging\"")
-            buildConfigField("String", "FIREBASE_APP_ID", "\"REMOVED\"")
-            buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
-            buildConfigField("String", "FIRESTORE_DATABASE", "\"famiro\"")
+            buildConfigField("String", "FIREBASE_PROJECT_ID", relay("staging.firebaseProjectId"))
+            buildConfigField("String", "FIREBASE_APP_ID", relay("client.staging.firebaseAppId"))
+            buildConfigField("String", "FIREBASE_API_KEY", relay("staging.firebaseApiKey"))
+            buildConfigField("String", "FIRESTORE_DATABASE", relay("staging.firestoreDatabase"))
         }
         create("prod") {
             dimension = "env"
-            buildConfigField("String", "FIREBASE_PROJECT_ID", "\"sugu-famiro-prod\"")
-            buildConfigField("String", "FIREBASE_APP_ID", "\"REMOVED\"")
-            buildConfigField("String", "FIREBASE_API_KEY", "\"REMOVED\"")
-            buildConfigField("String", "FIRESTORE_DATABASE", "\"(default)\"")
+            buildConfigField("String", "FIREBASE_PROJECT_ID", relay("prod.firebaseProjectId"))
+            buildConfigField("String", "FIREBASE_APP_ID", relay("client.prod.firebaseAppId"))
+            buildConfigField("String", "FIREBASE_API_KEY", relay("prod.firebaseApiKey"))
+            buildConfigField("String", "FIRESTORE_DATABASE", relay("prod.firestoreDatabase"))
         }
     }
 
