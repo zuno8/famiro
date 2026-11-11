@@ -21,8 +21,9 @@ class CommandHandlerTest {
     private val admitted = mutableListOf<String>()
     private val signing = Ed25519PrivateKeyParameters(Crypto.random)
     private val licenseStore = object : LicenseStore {
-        override var license: String? = null
+        override var license: String? = License.sign(LicenseClaims(License.homeHash(homeId), License.PRODUCT, 1L), signing.encoded)
     }
+    private var invite: Invite? = null
 
     private fun TestScope.handler(screen: FakeScreen) = CommandHandler(
         hub = hub,
@@ -36,6 +37,8 @@ class CommandHandlerTest {
         onAdmitted = admitted::add,
         licensing = Licensing(signing.generatePublicKey().encoded, homeId, licenseStore),
         version = "1.2.3",
+        update = { "1.3.0" },
+        invites = { invite },
     )
 
     private fun TestScope.command(op: Op, seq: Long, channel: Channel = clientChannel, license: String? = null): Envelope =
@@ -48,7 +51,7 @@ class CommandHandlerTest {
     fun unlockRoundTrip() = runTest {
         val screen = FakeScreen(ScreenState.LOCKED)
         val answer = reply(handler(screen).handle(command(Op.UNLOCK, 1))!!)
-        assertEquals(Reply(1, ResultCode.OK, DoorState.UNLOCKED, null, answer.ts, hub = "1.2.3"), answer)
+        assertEquals(Reply(1, ResultCode.OK, DoorState.UNLOCKED, null, answer.ts, paid = true, hub = "1.2.3", update = "1.3.0"), answer)
         assertEquals(1, screen.taps)
     }
 
@@ -129,6 +132,7 @@ class CommandHandlerTest {
 
     @Test
     fun repliesCarryHubVersionAndUnpaid() = runTest {
+        licenseStore.license = null
         val answer = reply(handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.STATUS, 1))!!)
         assertEquals("1.2.3", answer.hub)
         assertEquals(false, answer.paid)
@@ -136,6 +140,7 @@ class CommandHandlerTest {
 
     @Test
     fun validLicenseMakesRepliesPaid() = runTest {
+        licenseStore.license = null
         val hubHandler = handler(FakeScreen(ScreenState.LOCKED))
         val token = License.sign(LicenseClaims(License.homeHash(homeId), License.PRODUCT, 1L), signing.encoded)
         val installed = reply(hubHandler.handle(command(Op.LICENSE, 1, license = token))!!)
@@ -146,11 +151,38 @@ class CommandHandlerTest {
 
     @Test
     fun badLicenseIsRefusedAndNotStored() = runTest {
+        licenseStore.license = null
         val hubHandler = handler(FakeScreen(ScreenState.LOCKED))
         val foreign = License.sign(LicenseClaims(License.homeHash("other"), License.PRODUCT, 1L), signing.encoded)
         val answer = reply(hubHandler.handle(command(Op.LICENSE, 1, license = foreign))!!)
         assertEquals(ErrorCode.BAD_LICENSE, answer.error)
         assertEquals(false, answer.paid)
         assertNull(licenseStore.license)
+    }
+
+    @Test
+    fun unpaidHubAnswersStatusButNeverTapsTheLock() = runTest {
+        licenseStore.license = null
+        val screen = FakeScreen(ScreenState.LOCKED)
+        val hubHandler = handler(screen)
+        assertEquals(DoorState.LOCKED, reply(hubHandler.handle(command(Op.STATUS, 1))!!).state)
+        val refused = reply(hubHandler.handle(command(Op.UNLOCK, 2))!!)
+        assertEquals(ErrorCode.NOT_PAID, refused.error)
+        assertEquals(0, screen.taps)
+    }
+
+    @Test
+    fun inviteIsHandedToAPairedPhone() = runTest {
+        invite = Invite("famiro://pair?h=x&k=y&s=z", "ABCDE-FGHJK")
+        val answer = reply(handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.INVITE, 1))!!)
+        assertEquals(ResultCode.OK, answer.result)
+        assertEquals(invite, answer.invite)
+    }
+
+    @Test
+    fun noInviteWhenTheHubCannotOpenOne() = runTest {
+        val answer = reply(handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.INVITE, 1))!!)
+        assertEquals(ErrorCode.NO_INVITE, answer.error)
+        assertNull(answer.invite)
     }
 }

@@ -45,8 +45,8 @@ class ClientSession(keys: KeyPair, val homeId: String, hubPublic: ByteArray) {
     companion object {
         private const val REQUEST_WINDOW_MS = 5 * 60_000L
 
-        fun pairingRequest(offer: PairingOffer, keys: KeyPair, name: String): String =
-            WireJson.encodeToString(PairingRequest.serializer(), Pairing.request(offer, keys, name))
+        fun pairingRequest(offer: PairingOffer, keys: KeyPair, name: String, platform: String): String =
+            WireJson.encodeToString(PairingRequest.serializer(), Pairing.request(offer, keys, name, platform))
 
         fun nextSeq(last: Long, nowMs: Long): Long = maxOf(last + 1, nowMs)
     }

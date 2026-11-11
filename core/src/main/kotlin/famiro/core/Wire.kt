@@ -29,6 +29,7 @@ enum class Op {
     @SerialName("approve_reset") APPROVE_RESET,
     @SerialName("decline_reset") DECLINE_RESET,
     @SerialName("license") LICENSE,
+    @SerialName("invite") INVITE,
 }
 
 @Serializable
@@ -52,6 +53,8 @@ object ErrorCode {
     const val REVOKED = "revoked"
     const val NO_REQUEST = "no_request"
     const val BAD_LICENSE = "bad_license"
+    const val NOT_PAID = "not_paid"
+    const val NO_INVITE = "no_invite"
 }
 
 @Serializable
@@ -66,16 +69,25 @@ data class Reply(
     val ts: Long,
     val paid: Boolean = false,
     val hub: String? = null,
+    val update: String? = null,
+    val invite: Invite? = null,
 )
 
 @Serializable
 data class ResetRequest(val ref: String, val code: String, val ts: Long)
 
 @Serializable
-data class PairingRequest(val home: String, val pub: String, val name: String, val mac: String)
+data class PairingRequest(val pub: String, val env: Envelope)
+
+@Serializable
+data class PairingHello(val name: String, val platform: String = Platform.OTHER, val mac: String)
+
+@Serializable
+data class Invite(val uri: String, val code: String)
 
 object Mailbox {
     const val COLLECTION = "mailbox"
+    const val STATS = "stats"
     const val TTL_MS = 5 * 60_000L
 
     fun pairing(homeId: String) = "${homeId}_p"

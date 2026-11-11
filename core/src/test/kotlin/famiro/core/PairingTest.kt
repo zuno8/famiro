@@ -3,7 +3,6 @@ package famiro.core
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -31,51 +30,73 @@ class PairingTest {
         assertNull(PairingOffer.parse("famiro://pair?h=a&k=!!&s=c"))
     }
 
+    private fun candidate(request: PairingRequest) = Pairing.open(request, hub, homeId)!!
+
     @Test
     fun requestFromTheQrIsAccepted() {
         val offer = PairingOffer.parse(window.open().toUri())!!
-        assertTrue(window.check(Pairing.request(offer, client, "Khai's iPhone")))
+        val opened = candidate(Pairing.request(offer, client, "Khai's iPhone", Platform.IOS))
+        assertTrue(window.check(opened))
+        assertEquals("Khai's iPhone", opened.name)
+        assertEquals(Platform.IOS, opened.platform)
+    }
+
+    @Test
+    fun requestIsCiphertextOnTheRelay() {
+        val text = WireJson.encodeToString(PairingRequest.serializer(), Pairing.request(window.open(), client, "Khai's iPhone", Platform.IOS))
+        assertFalse(text.contains("Khai"))
+        assertFalse(text.contains(Platform.IOS))
+    }
+
+    @Test
+    fun unknownPlatformIsOther() {
+        assertEquals(Platform.OTHER, candidate(Pairing.request(window.open(), client, "phone", "windows")).platform)
     }
 
     @Test
     fun swappedClientKeyIsRejected() {
-        val request = Pairing.request(window.open(), client, "phone")
-        val swapped = request.copy(pub = B64.encode(KeyPair.generate().publicKey))
-        assertFalse(window.check(swapped))
+        val request = Pairing.request(window.open(), client, "phone", Platform.ANDROID)
+        assertNull(Pairing.open(request.copy(pub = B64.encode(KeyPair.generate().publicKey)), hub, homeId))
     }
 
     @Test
-    fun renamedRequestIsRejected() {
-        val request = Pairing.request(window.open(), client, "phone")
-        assertFalse(window.check(request.copy(name = "attacker")))
+    fun requestForAnotherHubCannotBeOpened() {
+        val request = Pairing.request(window.open(), client, "phone", Platform.ANDROID)
+        assertNull(Pairing.open(request, KeyPair.generate(), homeId))
+    }
+
+    @Test
+    fun requestWithoutTheQrSecretIsRejected() {
+        val forged = PairingOffer(homeId, hub.publicKey, Crypto.randomBytes(Pairing.SECRET_BYTES))
+        window.open()
+        assertFalse(window.check(candidate(Pairing.request(forged, client, "attacker", Platform.ANDROID))))
     }
 
     @Test
     fun expiredWindowRejects() {
-        val request = Pairing.request(window.open(), client, "phone")
+        val request = Pairing.request(window.open(), client, "phone", Platform.ANDROID)
         now += 5 * 60_000 + 1
-        assertFalse(window.check(request))
+        assertFalse(window.check(candidate(request)))
     }
 
     @Test
     fun closedWindowRejects() {
-        val request = Pairing.request(window.open(), client, "phone")
+        val request = Pairing.request(window.open(), client, "phone", Platform.ANDROID)
         window.close()
-        assertFalse(window.check(request))
+        assertFalse(window.check(candidate(request)))
     }
 
     @Test
     fun reopeningInvalidatesTheOldSecret() {
-        val request = Pairing.request(window.open(), client, "phone")
+        val request = Pairing.request(window.open(), client, "phone", Platform.ANDROID)
         window.open()
-        assertFalse(window.check(request))
+        assertFalse(window.check(candidate(request)))
     }
 
     @Test
     fun acceptedRequestBecomesAClientTheHubCanTalkTo() {
         val offer = window.open()
-        val request = Pairing.request(offer, client, "phone")
-        val paired = request.toClient()
+        val paired = candidate(Pairing.request(offer, client, "phone", Platform.ANDROID)).toClient()
         assertEquals(Crypto.clientId(client.publicKey), paired.clientId)
         val ack = pairingAck(hub, homeId, paired, now)
         val reply = WireJson.decodeFromString(
@@ -83,11 +104,5 @@ class PairingTest {
             Channel.forClient(client, homeId, offer.hubPublic).open(ack, Direction.H2C).decodeToString(),
         )
         assertEquals(Reply(0, ResultCode.OK, DoorState.UNKNOWN, null, now), reply)
-    }
-
-    @Test
-    fun malformedKeyIsRefused() {
-        val request = Pairing.request(window.open(), client, "phone").copy(pub = B64.encode(ByteArray(5)))
-        assertFailsWith<ProtocolException> { request.toClient() }
     }
 }

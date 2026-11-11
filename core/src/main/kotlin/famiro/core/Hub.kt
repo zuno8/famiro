@@ -22,6 +22,8 @@ class CommandHandler(
     private val onAdmitted: (clientId: String) -> Unit = {},
     private val licensing: Licensing? = null,
     private val version: String? = null,
+    private val update: () -> String? = { null },
+    private val invites: () -> Invite? = { null },
 ) {
     private val running = Mutex()
 
@@ -36,6 +38,13 @@ class CommandHandler(
         }
         if (command.op == Op.LICENSE) {
             return seal(channel, command, installLicense(command))
+        }
+        if (command.op == Op.INVITE) {
+            val invite = invites()
+            return seal(channel, command, Outcome(DoorState.UNKNOWN, if (invite == null) ErrorCode.NO_INVITE else null), invite)
+        }
+        if (command.op != Op.STATUS && licensing?.paid == false) {
+            return seal(channel, command, Outcome(DoorState.UNKNOWN, ErrorCode.NOT_PAID))
         }
 
         val outcome = if (running.tryLock()) {
@@ -72,7 +81,7 @@ class CommandHandler(
         return seal(channel, command, Outcome(DoorState.UNKNOWN, ErrorCode.REVOKED))
     }
 
-    private fun seal(channel: Channel, command: Command, outcome: Outcome): Envelope {
+    private fun seal(channel: Channel, command: Command, outcome: Outcome, invite: Invite? = null): Envelope {
         val reply = Reply(
             seq = command.seq,
             result = if (outcome.error == null) ResultCode.OK else ResultCode.ERROR,
@@ -81,6 +90,8 @@ class CommandHandler(
             ts = clock(),
             paid = licensing?.paid == true,
             hub = version,
+            update = update(),
+            invite = invite,
         )
         return channel.seal(Direction.H2C, WireJson.encodeToString(Reply.serializer(), reply).toByteArray())
     }
@@ -101,7 +112,7 @@ class CommandHandler(
         Op.STATUS -> door.status()
         Op.LOCK -> door.ensure(DoorState.LOCKED)
         Op.UNLOCK -> door.ensure(DoorState.UNLOCKED)
-        Op.APPROVE_RESET, Op.DECLINE_RESET, Op.LICENSE -> Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
+        Op.APPROVE_RESET, Op.DECLINE_RESET, Op.LICENSE, Op.INVITE -> Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
     }
 }
 
