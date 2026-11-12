@@ -48,21 +48,23 @@ AAD = UTF-8 of `"famiro/1|" + home + "|" + client + "|" + dir`. Nonces are rando
 Command, client to hub:
 
 ```json
-{ "op": "status" | "lock" | "unlock", "seq": 42, "ts": 1763870000000 }
+{ "op": "status" | "lock" | "unlock" | "invite", "seq": 42, "ts": 1763870000000 }
 ```
 
 Reply, hub to client:
 
 ```json
-{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "hub": "0.1.0" }
+{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "hub": "0.1.0", "update": "0.2.0", "invite": { "uri": "famiro://pair?...", "code": "XXXXX-XXXXX" } }
 ```
 
-`paid` (omitted when false) says the hub holds a valid license; `hub` is the hub app version.
-Both sides ignore fields they do not know.
+`paid` (omitted when false) says the hub holds a valid license; an unpaid hub answers `status` but
+refuses `lock` and `unlock` with `not_paid` without touching the door. `hub` is the hub app
+version, `update` a newer released version when the hub knows one, `invite` the answer to
+`invite`. Both sides ignore fields they do not know.
 
 ## Mailbox
 
-One collection, `mailbox`. A document holds only `env` (an envelope as JSON, or a pairing
+One collection, `mailbox` (plus the create-only `stats` above). A document holds only `env` (an envelope as JSON, or a pairing
 request as JSON) and `expireAt` (at most 10 minutes ahead; a Firestore TTL deletes leftovers).
 
 | Document id | Writer | Reader |
@@ -90,13 +92,26 @@ starts it at the current time in milliseconds after a reinstall, so it never goe
    valid 5 minutes) and shows a QR:
    `famiro://pair?h=<homeId>&k=<hub public key>&s=<secret>`
 2. The client scans it, makes its keypair and writes a pairing request to `<homeId>_p`:
-   `{ "home", "pub": <client public key>, "name": <device name>, "mac": HMAC(secret, "famiro/1 pair|" + home + "|" + pub + "|" + name) }`
-3. The hub checks the MAC with the secret, shows the device name for confirmation, adds the
-   client key to its allowlist, burns the secret, and answers at `<homeId>_r_<clientId>` with an
-   `h2c` envelope whose reply `seq` is 0 and `result` is `ok`.
+   `{ "pub": <client public key>, "env": <c2h envelope> }`, the envelope sealed with the session
+   keys from the client key and the hub key in the QR. Its plaintext is
+   `{ "name": <device name>, "platform": "ios" | "android" | "other", "mac": HMAC(secret, "famiro/1 pair|" + home + "|" + pub + "|" + name + "|" + platform) }`,
+   so the relay sees neither the name nor the platform.
+3. The hub opens the envelope, checks the MAC with the secret, shows the device name for
+   confirmation, adds the client key to its allowlist, burns the secret, and answers at
+   `<homeId>_r_<clientId>` with an `h2c` envelope whose reply `seq` is 0 and `result` is `ok`.
+4. The hub adds one record to `stats`: `{ "home": base64url(SHA-256(homeId)), "platform", "day": "YYYY-MM-DD" }`
+   (create only; apps cannot read, change or delete it).
 
 The server never sees the secret, so it cannot replace the client key in transit; the QR
 carries the hub key, so it cannot replace that either.
+
+### Invite from a paired phone
+
+Away from the hub, a paired phone sends `{ "op": "invite" }`. The hub opens a second one-time
+secret (5 minutes) and a typed code for it and answers with both in `invite`. A new phone pairs
+with that QR or code exactly as above; the hub admits it without confirmation on its screen,
+because a paired phone already has full access, and closes the invite. An invite refused because
+the hub is offline answers `no_invite`.
 
 ### Typed code
 
@@ -136,3 +151,5 @@ refused with `bad_license`.
 | `revoked` | the device was removed on the hub |
 | `no_request` | no matching reset request (wrong device, expired or answered) |
 | `bad_license` | the license is missing, malformed, for another home or not signed by our key |
+| `not_paid` | lock or unlock on a hub without a license; the door was not touched |
+| `no_invite` | the hub could not open an invite |
