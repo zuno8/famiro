@@ -45,6 +45,11 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
         doc(Mailbox.reply(homeId, clientId)).delete().await()
     }
 
+    suspend fun stat(home: String, platform: String) {
+        val day = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()
+        db.collection(Mailbox.STATS).document().set(mapOf("home" to home, "platform" to platform, "day" to day)).await()
+    }
+
     private fun listen(id: String, handle: (String) -> Unit): ListenerRegistration =
         doc(id).addSnapshotListener { snapshot, error ->
             if (error != null) {

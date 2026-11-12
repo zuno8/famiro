@@ -15,14 +15,16 @@ import famiro.core.Licensing
 import famiro.core.Outcome
 import famiro.core.PairedClient
 import famiro.core.PairingCode
+import famiro.core.Invite
+import famiro.core.License
+import famiro.core.Pairing
+import famiro.core.PairingCandidate
 import famiro.core.PairingRequest
 import famiro.core.PairingWindow
-import famiro.core.ProtocolException
 import famiro.core.ReplayGuard
 import famiro.core.ResetDesk
 import famiro.core.WireJson
 import famiro.core.pairingAck
-import famiro.core.toClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.SerializationException
 
-class PendingPairing(val request: PairingRequest)
+class PendingPairing(val candidate: PairingCandidate)
 
 sealed interface Recovery {
     data object Idle : Recovery
@@ -50,12 +52,14 @@ class HubRuntime(
     val store = HubStore(context)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
+    private val invites = PairingWindow(store.keyPair, store.homeId, clock)
     private val resets = ResetDesk(clock)
     private val handler = CommandHandler(
         store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey, resets, ::onResetAnswer,
         onAdmitted = store::markUsed,
         licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store),
         version = BuildConfig.VERSION_NAME,
+        invites = ::openInvite,
     )
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private var relay: Relay? = null
@@ -86,6 +90,7 @@ class HubRuntime(
     }
 
     private var offerId: String? = null
+    private var inviteId: String? = null
 
     fun openPairing(): Pair<String, String> {
         val offer = window.open()
@@ -95,6 +100,24 @@ class HubRuntime(
         offerId = id
         scope.launch { relay?.offer(id, PairingCode.seal(offer, code)) }
         return offer.toUri() to PairingCode.display(code)
+    }
+
+    private fun openInvite(): Invite? {
+        val relay = relay ?: return null
+        val offer = invites.open()
+        val code = PairingCode.generate()
+        val id = PairingCode.mailboxId(code)
+        inviteId?.let { old -> scope.launch { relay.withdraw(old) } }
+        inviteId = id
+        scope.launch { relay.offer(id, PairingCode.seal(offer, code)) }
+        return Invite(offer.toUri(), PairingCode.display(code))
+    }
+
+    private fun closeInvite() {
+        invites.close()
+        val id = inviteId ?: return
+        inviteId = null
+        scope.launch { relay?.withdraw(id) }
     }
 
     fun closePairing() {
@@ -109,17 +132,20 @@ class HubRuntime(
         scope.launch { relay?.withdraw(id) }
     }
 
-    fun confirm(pairing: PendingPairing, name: String): PairedClient? {
+    fun confirm(pairing: PendingPairing, name: String): PairedClient {
         closePairing()
-        val client = try {
-            pairing.request.toClient().let { PairedClient(it.clientId, it.publicKey, name) }
-        } catch (e: ProtocolException) {
-            return null
-        }
+        return admit(pairing.candidate, name)
+    }
+
+    private fun admit(candidate: PairingCandidate, name: String): PairedClient {
+        val client = candidate.toClient().let { PairedClient(it.clientId, it.publicKey, name) }
         store.addClient(client)
         val relay = relay ?: return client
         listenTo(relay, client.clientId)
-        scope.launch { relay.reply(client.clientId, encode(pairingAck(store.keyPair, store.homeId, client, clock()))) }
+        scope.launch {
+            relay.reply(client.clientId, encode(pairingAck(store.keyPair, store.homeId, client, clock())))
+            relay.stat(License.homeHash(store.homeId), candidate.platform)
+        }
         return client
     }
 
@@ -193,8 +219,14 @@ class HubRuntime(
         } catch (e: IllegalArgumentException) {
             return
         }
-        if (!window.check(request)) return
-        _pending.value = PendingPairing(request)
+        val candidate = Pairing.open(request, store.keyPair, store.homeId) ?: return
+        if (invites.check(candidate)) {
+            closeInvite()
+            admit(candidate, candidate.name)
+            return
+        }
+        if (!window.check(candidate)) return
+        _pending.value = PendingPairing(candidate)
     }
 
     private fun decode(text: String?): Envelope? = try {

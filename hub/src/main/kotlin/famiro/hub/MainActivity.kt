@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
         val request = pending
         if (request != null && qr != null && runtime != null) {
             ConfirmPairing(
-                suggested = request.request.name,
+                suggested = request.candidate.name,
                 onAdd = { name ->
                     runtime.confirm(request, name)
                     stopAdding()
