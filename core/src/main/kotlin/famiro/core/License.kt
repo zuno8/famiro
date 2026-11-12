@@ -60,4 +60,8 @@ class Licensing(private val publicKey: ByteArray, private val homeId: String, pr
         store.license = token
         return true
     }
+
+    fun clear() {
+        store.license = null
+    }
 }

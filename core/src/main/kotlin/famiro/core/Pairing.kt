@@ -30,7 +30,7 @@ object Platform {
 }
 
 class PairingCandidate(val publicKey: ByteArray, val name: String, val platform: String, val mac: ByteArray) {
-    fun toClient(): PairedClient = PairedClient(Crypto.clientId(publicKey), publicKey, name)
+    fun toClient(): PairedClient = PairedClient(Crypto.clientId(publicKey), publicKey, name, platform = platform)
 }
 
 object Pairing {
@@ -104,4 +104,5 @@ class PairedClient(
     val name: String,
     val addedAt: Long? = null,
     val lastUsedAt: Long? = null,
+    val platform: String = Platform.OTHER,
 )
