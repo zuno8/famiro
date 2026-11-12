@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
 
 class MainActivity : ComponentActivity() {
-    private enum class Gate { NONE, LIST, ADD, CHANGE }
+    private enum class Gate { NONE, LIST, ADD, CHANGE, ACCOUNT }
 
     private data class Env(val hasPassword: Boolean, val myEntrance: Boolean, val battery: Boolean, val noScreenLock: Boolean, val deviceCount: Int)
 
@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
     private var passwordError by mutableStateOf<Int?>(null)
     private var naming by mutableStateOf<PairedClient?>(null)
     private var removing by mutableStateOf<PairedClient?>(null)
+    private var accountOpen by mutableStateOf(false)
+    private var accountError by mutableStateOf<Int?>(null)
     private val store by lazy { HubStore(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,6 +67,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshEnv()
+        val runtime = MyEntranceService.current?.runtime ?: return
+        lifecycleScope.launch {
+            if (runtime.activator.pendingCheckout) runtime.activator.sync(move = false)
+            if (accountOpen) accountAction { runtime.account.reload() }
+        }
     }
 
     override fun onStop() {
@@ -80,6 +87,9 @@ class MainActivity : ComponentActivity() {
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
         val door by MyEntranceService.lastDoor.collectAsState()
         val recovery by (runtime?.recovery ?: NO_RECOVERY).collectAsState()
+        val account by (runtime?.account?.state ?: NO_ACCOUNT).collectAsState()
+        val activation by (runtime?.activator?.state ?: NO_ACTIVATION).collectAsState()
+        val update by (runtime?.updates?.available ?: NO_UPDATE).collectAsState()
         val env = env ?: return
 
         if (recovery == Recovery.Approved) {
@@ -98,6 +108,12 @@ class MainActivity : ComponentActivity() {
         if (recovering) {
             BackHandler(onBack = ::endRecovery)
             RecoverScreen(devices, recovery, onPick = { runtime?.startRecovery(it) }, onCancel = ::endRecovery)
+            return
+        }
+
+        if (accountOpen && runtime != null) {
+            BackHandler { accountOpen = false }
+            AccountScreen(account, activation, working, accountError ?: activationError(activation.error), accountActions(runtime))
             return
         }
 
@@ -123,6 +139,10 @@ class MainActivity : ComponentActivity() {
             onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             onBattery = ::requestUnrestricted,
             onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
+            paid = activation.paid,
+            update = update?.version,
+            onActivation = { openGate(Gate.ACCOUNT) },
+            onUpdate = { runtime?.let { lifecycleScope.launch { it.updates.install() } } },
         )
 
         if (gate != Gate.NONE) {
@@ -189,6 +209,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enter(target: Gate) {
+        if (target == Gate.ACCOUNT) {
+            accountError = null
+            accountOpen = true
+            return
+        }
         unlocked = true
         refreshDevices()
         if (target == Gate.ADD) startAdding()
@@ -257,6 +282,62 @@ class MainActivity : ComponentActivity() {
         recovering = false
     }
 
+    private fun accountActions(runtime: HubRuntime) = AccountActions(
+        onCreate = { email, password -> accountAction { runtime.account.create(email, password) } },
+        onSignIn = { email, password ->
+            accountAction {
+                runtime.account.signIn(email, password)
+                runtime.activator.sync(move = true)
+            }
+        },
+        onForgot = { email ->
+            accountAction {
+                runtime.account.resetPassword(email)
+                accountError = R.string.reset_sent
+            }
+        },
+        onResend = { accountAction { runtime.account.resendVerification() } },
+        onBuy = {
+            accountAction {
+                runtime.activator.checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+            }
+        },
+        onSignOut = { accountAction { runtime.account.signOut() } },
+        onDelete = { password -> accountAction { runtime.account.delete(password) } },
+        onBack = { accountOpen = false },
+    )
+
+    private fun accountAction(block: suspend () -> Unit) {
+        if (working) return
+        working = true
+        accountError = null
+        lifecycleScope.launch {
+            try {
+                block()
+            } catch (e: AccountException) {
+                accountError = accountErrorText(e.error)
+            } finally {
+                working = false
+            }
+        }
+    }
+
+    private fun accountErrorText(error: AccountError): Int = when (error) {
+        AccountError.WRONG_PASSWORD -> R.string.account_wrong_password
+        AccountError.EMAIL_IN_USE -> R.string.account_email_in_use
+        AccountError.WEAK_PASSWORD -> R.string.account_weak_password
+        AccountError.INVALID_EMAIL -> R.string.account_invalid_email
+        AccountError.TOO_MANY -> R.string.account_too_many
+        AccountError.NETWORK -> R.string.account_network
+        AccountError.OTHER -> R.string.account_other
+    }
+
+    private fun activationError(error: ActivationError?): Int? = when (error) {
+        ActivationError.FAILED -> R.string.activation_failed
+        ActivationError.MOVE_LIMIT -> R.string.move_limit
+        null -> null
+    }
+
     private fun work(block: suspend () -> Unit) {
         if (working) return
         working = true
@@ -292,6 +373,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun lock() {
+        accountOpen = false
         stopAdding()
         closeGate()
         naming = null
@@ -341,5 +423,8 @@ class MainActivity : ComponentActivity() {
         private val OFFLINE = MutableStateFlow(false)
         private val NO_PAIRING = MutableStateFlow<PendingPairing?>(null)
         private val NO_RECOVERY = MutableStateFlow<Recovery>(Recovery.Idle)
+        private val NO_ACCOUNT = MutableStateFlow(AccountState(null, false))
+        private val NO_ACTIVATION = MutableStateFlow(Activation(paid = false))
+        private val NO_UPDATE = MutableStateFlow<Release?>(null)
     }
 }

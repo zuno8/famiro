@@ -125,6 +125,10 @@ fun HubHome(
     onAccessibility: () -> Unit,
     onBattery: () -> Unit,
     onScreenLock: () -> Unit,
+    paid: Boolean,
+    update: String?,
+    onActivation: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxSize()) {
@@ -134,8 +138,10 @@ fun HubHome(
             DoorStrip(door)
             Spacer(Modifier.height(16.dp))
             DevicesCard(deviceCount, checks.ready, devices, onToggle = onDevices)
+            Spacer(Modifier.height(16.dp))
+            ActivationCard(paid, onActivation)
             SectionTitle(stringResource(R.string.status))
-            Card {
+            HubCard {
                 StatusRow(R.string.myentrance, R.string.myentrance_hint, checks.myEntrance, null)
                 RowDivider()
                 StatusRow(R.string.accessibility, R.string.accessibility_hint, checks.accessibility, onAccessibility)
@@ -147,16 +153,28 @@ fun HubHome(
                 StatusRow(R.string.relay, R.string.relay_hint, checks.relay, null)
             }
             Spacer(Modifier.height(16.dp))
-            Card(Modifier.clickable(onClick = onPassword)) {
-                Row(Modifier.padding(horizontal = 20.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(UiR.drawable.ic_key), contentDescription = null, tint = palette.muted, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Text(stringResource(R.string.change_password), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                    Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
+            HubCard {
+                if (update != null) {
+                    LinkRow(UiR.drawable.ic_refresh, stringResource(R.string.update_to, update), palette.accent, onUpdate)
+                    RowDivider()
                 }
+                LinkRow(UiR.drawable.ic_key, stringResource(R.string.change_password), palette.muted, onPassword)
             }
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+@Composable
+private fun LinkRow(icon: Int, text: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp).height(56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(text, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = LocalPalette.current.muted, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -220,7 +238,7 @@ private fun DoorStrip(door: DoorView) {
         door.checkedAt != null -> stringResource(R.string.updated, DateFormat.getTimeFormat(context).format(Date(door.checkedAt)))
         else -> ""
     }
-    Card {
+    HubCard {
         Row(Modifier.padding(horizontal = 16.dp).height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(if (door.state == DoorState.UNLOCKED) UiR.drawable.ic_lock_open else UiR.drawable.ic_lock, color, 40.dp)
             Spacer(Modifier.width(14.dp))
@@ -253,7 +271,7 @@ class DevicesPanel(
 @Composable
 private fun DevicesCard(count: Int, ready: Boolean, panel: DevicesPanel?, onToggle: () -> Unit) {
     val palette = LocalPalette.current
-    Card {
+    HubCard {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -394,7 +412,7 @@ private fun usage(phone: PairedClient): String {
 private val CardShape = RoundedCornerShape(24.dp)
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun HubCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         shape = CardShape,
         color = MaterialTheme.colorScheme.surface,
@@ -481,7 +499,7 @@ fun RecoverScreen(devices: List<PairedClient>, recovery: Recovery, onPick: (Pair
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
             if (recovery is Recovery.Waiting) {
-                Card {
+                HubCard {
                     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(recovery.code, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp, color = palette.accent)
                         Spacer(Modifier.height(12.dp))
@@ -502,7 +520,7 @@ fun RecoverScreen(devices: List<PairedClient>, recovery: Recovery, onPick: (Pair
                     color = palette.muted,
                     modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                 )
-                Card {
+                HubCard {
                     devices.forEachIndexed { index, device ->
                         if (index > 0) RowDivider()
                         Row(

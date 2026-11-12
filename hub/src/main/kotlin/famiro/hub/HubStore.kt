@@ -9,6 +9,7 @@ import famiro.core.LicenseStore
 import famiro.core.LockoutStore
 import famiro.core.PairedClient
 import famiro.core.Pairing
+import famiro.core.Platform
 import famiro.core.SeqStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,14 +39,14 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
 
     @Synchronized
     fun addClient(client: PairedClient) {
-        val added = PairedClient(client.clientId, client.publicKey, client.name, client.addedAt ?: System.currentTimeMillis())
+        val added = PairedClient(client.clientId, client.publicKey, client.name, client.addedAt ?: System.currentTimeMillis(), platform = client.platform)
         write(KEY_CLIENTS, clients().filterNot { it.clientId == client.clientId } + added)
         write(KEY_REVOKED, revoked().filterNot { it.clientId == client.clientId })
     }
 
     @Synchronized
     fun renameClient(clientId: String, name: String) {
-        write(KEY_CLIENTS, clients().map { if (it.clientId == clientId) PairedClient(it.clientId, it.publicKey, name, it.addedAt) else it })
+        write(KEY_CLIENTS, clients().map { if (it.clientId == clientId) PairedClient(it.clientId, it.publicKey, name, it.addedAt, platform = it.platform) else it })
     }
 
     @Synchronized
@@ -87,6 +88,12 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
             prefs.edit().putString(KEY_LICENSE, value).commit()
         }
 
+    var checkoutSession: String?
+        get() = prefs.getString(KEY_CHECKOUT, null)
+        set(value) {
+            prefs.edit().putString(KEY_CHECKOUT, value).commit()
+        }
+
     fun clearAdminPassword() {
         prefs.edit().remove(KEY_ADMIN).remove(KEY_FAILURES).remove(KEY_LAST_FAILURE).commit()
     }
@@ -116,6 +123,7 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
                 o.getString("name"),
                 o.optLong("added").takeIf { it > 0 },
                 prefs.getLong(usedKey(id), 0).takeIf { it > 0 },
+                Platform.of(o.optString("platform")),
             )
         }
     }
@@ -129,7 +137,8 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
                     .put("id", it.clientId)
                     .put("pub", B64.encode(it.publicKey))
                     .put("name", it.name)
-                    .put("added", it.addedAt ?: 0),
+                    .put("added", it.addedAt ?: 0)
+                    .put("platform", it.platform),
             )
         }
         prefs.edit().putString(key, array.toString()).commit()
@@ -152,6 +161,7 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
         private const val REVOKED_MAX = 20
         private const val KEY_ADMIN = "admin"
         private const val KEY_LICENSE = "license"
+        private const val KEY_CHECKOUT = "checkout.session"
         private const val KEY_FAILURES = "admin.failures"
         private const val KEY_LAST_FAILURE = "admin.lastFailure"
         private const val PBKDF2_ROUNDS = 120_000

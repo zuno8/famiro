@@ -2,9 +2,6 @@ package famiro.hub
 
 import android.content.Context
 import android.util.Log
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import famiro.core.B64
@@ -30,7 +27,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.SerializationException
 
 class PendingPairing(val candidate: PairingCandidate)
@@ -54,11 +50,16 @@ class HubRuntime(
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
     private val invites = PairingWindow(store.keyPair, store.homeId, clock)
     private val resets = ResetDesk(clock)
+    private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
+    val account = Account(context)
+    val activator = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
+    val updates = Updates(context, BuildConfig.UPDATE_URL)
     private val handler = CommandHandler(
         store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey, resets, ::onResetAnswer,
         onAdmitted = store::markUsed,
-        licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store),
+        licensing = licensing,
         version = BuildConfig.VERSION_NAME,
+        update = { updates.available.value?.version },
         invites = ::openInvite,
     )
     private val listeners = mutableMapOf<String, ListenerRegistration>()
@@ -79,6 +80,13 @@ class HubRuntime(
                 connect()
             } catch (e: Exception) {
                 Log.e(TAG, "relay start failed", e)
+            }
+        }
+        scope.launch {
+            while (true) {
+                updates.check()
+                if (account.state.value.verified) activator.sync(move = false)
+                delay(DAILY_MS)
             }
         }
     }
@@ -138,7 +146,7 @@ class HubRuntime(
     }
 
     private fun admit(candidate: PairingCandidate, name: String): PairedClient {
-        val client = candidate.toClient().let { PairedClient(it.clientId, it.publicKey, name) }
+        val client = candidate.toClient().let { PairedClient(it.clientId, it.publicKey, name, platform = it.platform) }
         store.addClient(client)
         val relay = relay ?: return client
         listenTo(relay, client.clientId)
@@ -186,10 +194,8 @@ class HubRuntime(
     }
 
     private suspend fun connect() {
-        val app = firebaseApp()
-        val auth = FirebaseAuth.getInstance(app)
-        auth.currentUser ?: auth.signInAnonymously().await().user ?: return
-        val relay = Relay(FirebaseFirestore.getInstance(app, BuildConfig.FIRESTORE_DATABASE), store.homeId)
+        account.ensureSignedIn()
+        val relay = Relay(FirebaseFirestore.getInstance(Firebase.app(context), BuildConfig.FIRESTORE_DATABASE), store.homeId)
         this.relay = relay
         listeners[PAIRING] = relay.onPairing(::onPairing)
         (store.clients() + store.revoked()).forEach { listenTo(relay, it.clientId) }
@@ -239,19 +245,9 @@ class HubRuntime(
 
     private fun encode(envelope: Envelope): String = WireJson.encodeToString(Envelope.serializer(), envelope)
 
-    private fun firebaseApp(): FirebaseApp {
-        FirebaseApp.getApps(context).firstOrNull { it.name == APP_NAME }?.let { return it }
-        val options = FirebaseOptions.Builder()
-            .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
-            .setApplicationId(BuildConfig.FIREBASE_APP_ID)
-            .setApiKey(BuildConfig.FIREBASE_API_KEY)
-            .build()
-        return FirebaseApp.initializeApp(context, options, APP_NAME)
-    }
-
     companion object {
         private const val TAG = "famiro"
-        private const val APP_NAME = "famiro"
+        private const val DAILY_MS = 24 * 60 * 60_000L
         private const val PAIRING = "pairing"
     }
 }
