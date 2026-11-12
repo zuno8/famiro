@@ -1,0 +1,30 @@
+{
+  "name": "famiro-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode staging --host",
+    "build": "tsc --noEmit && vite build --mode ${MODE:-staging}",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "firebase": "13.1.0",
+    "jsqr": "1.4.0",
+    "preact": "11.0.1",
+    "qrcode-generator": "1.4.4"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.3",
+    "@preact/preset-vite": "2.10.6",
+    "happy-dom": "21.0.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.0.5"
+  }
+}

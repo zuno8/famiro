@@ -11,6 +11,8 @@
 !/ui/
 !/cli/
 !/firestore/
+!/web/
+!/worker/
 !/firebase.json
 !/.firebaserc
 !/Makefile
