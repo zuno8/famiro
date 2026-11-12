@@ -12,6 +12,7 @@ import famiro.core.Mailbox
 import famiro.core.Op
 import famiro.core.PairingCode
 import famiro.core.PairingOffer
+import famiro.core.Platform
 import famiro.core.Reply
 import famiro.core.ResetRequest
 import famiro.core.ResultCode
@@ -109,7 +110,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         scope.launch {
             val ack = try {
                 withTimeoutOrNull(PAIR_TIMEOUT_MS) {
-                    mailbox.put(Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, deviceName()))
+                    mailbox.put(Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, deviceName(), Platform.ANDROID))
                     mailbox.await(session.replyId, PAIR_TIMEOUT_MS) { session.reply(it, 0) }
                 }
             } catch (e: FirebaseException) {

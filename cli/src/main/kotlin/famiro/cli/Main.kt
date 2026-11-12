@@ -13,6 +13,7 @@ import famiro.core.Mailbox
 import famiro.core.Op
 import famiro.core.PairingCode
 import famiro.core.PairingOffer
+import famiro.core.Platform
 import famiro.core.Reply
 import famiro.core.ResultCode
 import java.io.File
@@ -23,6 +24,7 @@ import kotlin.system.exitProcess
 private const val USAGE = """usage:
   famiro pair <famiro://pair?... | qr.png | hub code> <device name>
   famiro status | lock | unlock
+  famiro invite                ask the hub for a code another phone can pair with remotely
   famiro approve-reset         approve the hub's pending admin password reset
   famiro license <key.pem>     sign a license for the paired home and send it to the hub
 
@@ -42,6 +44,7 @@ fun main(args: Array<String>) {
         "status" -> send(rest, stateFile, Op.STATUS)
         "lock" -> send(rest, stateFile, Op.LOCK)
         "unlock" -> send(rest, stateFile, Op.UNLOCK)
+        "invite" -> send(rest, stateFile, Op.INVITE)
         "approve-reset" -> approveReset(rest, stateFile)
         "license" -> license(rest, stateFile, File(args.getOrNull(1) ?: fail(USAGE)))
         else -> fail(USAGE)
@@ -59,7 +62,7 @@ private fun pair(rest: FirestoreRest, stateFile: StateFile, source: String, name
     val keys = KeyPair.generate()
     val state = ClientState(B64.encode(keys.privateKey), firebase.uid, firebase.refreshToken, offer.homeId, B64.encode(offer.hubPublic))
     stateFile.save(state)
-    rest.put(firebase, Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, name))
+    rest.put(firebase, Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, name, Platform.OTHER))
     println("waiting for the hub to confirm…")
     val ack = awaitReply(rest, firebase, session(state), 0) ?: fail("no confirmation from the hub")
     println(if (ack.result == ResultCode.OK) "paired" else "pairing failed")
@@ -82,7 +85,8 @@ private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op, license: Str
     rest.put(firebase, session.commandId, session.command(op, seq, System.currentTimeMillis(), license = license))
     val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
     val paid = if (reply.paid) "paid" else "unpaid"
-    println(listOfNotNull(reply.state.name.lowercase(), reply.error, paid, reply.hub?.let { "hub $it" }).joinToString(" · "))
+    println(listOfNotNull(reply.state.name.lowercase(), reply.error, paid, reply.hub?.let { "hub $it" }, reply.update?.let { "update $it" }).joinToString(" · "))
+    reply.invite?.let { println("pair with ${it.code} or ${it.uri}") }
     if (reply.error != null) exitProcess(2)
 }
 
