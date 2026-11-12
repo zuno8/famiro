@@ -1,0 +1,70 @@
+import { type FirebaseApp, initializeApp } from 'firebase/app';
+import { getAuth, signInAnonymously } from 'firebase/auth';
+import {
+  deleteDoc,
+  doc,
+  type Firestore,
+  getDoc,
+  getFirestore,
+  onSnapshot,
+  setDoc,
+  Timestamp,
+} from 'firebase/firestore';
+import { config } from './config';
+import { Mailbox } from './core/wire';
+
+let ready: Promise<Firestore> | null = null;
+
+function firestore(): Promise<Firestore> {
+  ready ??= connect();
+  return ready;
+}
+
+async function connect(): Promise<Firestore> {
+  const app: FirebaseApp = initializeApp({ projectId: config.projectId, apiKey: config.apiKey, appId: config.appId });
+  const auth = getAuth(app);
+  await auth.authStateReady();
+  if (!auth.currentUser) await signInAnonymously(auth);
+  return getFirestore(app, config.database);
+}
+
+const ref = async (id: string) => doc(await firestore(), Mailbox.collection, id);
+
+export async function put(id: string, text: string): Promise<void> {
+  await setDoc(await ref(id), { env: text, expireAt: Timestamp.fromMillis(Date.now() + Mailbox.ttlMs) });
+}
+
+export async function read(id: string): Promise<string | null> {
+  const snapshot = await getDoc(await ref(id));
+  return snapshot.exists() ? ((snapshot.get('env') as string | undefined) ?? null) : null;
+}
+
+export async function watch(id: string, onMessage: (text: string) => void): Promise<() => void> {
+  const target = await ref(id);
+  return onSnapshot(target, (snapshot) => {
+    if (!snapshot.exists() || snapshot.metadata.hasPendingWrites) return;
+    const text = snapshot.get('env') as string | undefined;
+    deleteDoc(snapshot.ref).catch(() => undefined);
+    if (text) onMessage(text);
+  });
+}
+
+export function awaitMessage<T>(id: string, timeoutMs: number, accept: (text: string) => T | null): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    let stop: (() => void) | null = null;
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    const finish = (value: T | null) => {
+      clearTimeout(timer);
+      stop?.();
+      resolve(value);
+    };
+    watch(id, (text) => {
+      const value = accept(text);
+      if (value !== null) finish(value);
+    })
+      .then((unsubscribe) => {
+        stop = unsubscribe;
+      })
+      .catch(reject);
+  });
+}
