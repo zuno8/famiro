@@ -109,6 +109,11 @@ function PairScreen({ state, controller }: { state: State; controller: Controlle
       </section>
       <p class="help">{t.pairHelp}</p>
       <p class="help">{t.pairAgain}</p>
+      <footer>
+        <a href={t.termsUrl}>{t.terms}</a>
+        <a href={t.privacyUrl}>{t.privacy}</a>
+        <a href="/hub">Famiro Hub</a>
+      </footer>
       {scanning && <Scanner onCode={onCode} onClose={() => setScanning(false)} />}
       {entering && (
         <CodeDialog

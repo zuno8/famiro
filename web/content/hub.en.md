@@ -1,0 +1,37 @@
+# Famiro Hub
+
+Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare Android phone near your door and operates the official MyEntrance app for you. Your phones control it through the Famiro app.
+
+[Download Famiro Hub](https://github.com/zuno8/famiro/releases/latest) · Android 8 or later
+
+## You need
+
+- A spare Android phone that stays near the door, on power and on Wi-Fi.
+- MyEntrance installed on it and registered to your lock.
+- Famiro on your own phone: open [famiro.sugulabs.com](/) and add it to your home screen.
+
+## Install
+
+1. On the spare phone, tap Download above, then open the file.
+2. Allow installing from your browser when Android asks.
+3. Open Famiro Hub and set an admin password.
+4. Fix every item under Status until all are ✓.
+   On Android 13 or later, Accessibility needs one extra step first: App info → ⋮ → Allow restricted settings.
+5. Open Remote devices, tap Add, and scan the QR with Famiro.
+6. Lock and unlock need a one-time purchase of ¥3,000: open Lock and unlock on the hub, create an account and buy. Checking the status is free.
+
+## Updates
+
+When a new version is out, the hub shows "Update to …" and Famiro tells you. Tap it on the hub phone and confirm. Your pairings and settings stay.
+
+## Open source
+
+Famiro Hub and the Famiro app are open source: [github.com/zuno8/famiro](https://github.com/zuno8/famiro). You can read exactly what the hub does on your phone, build it yourself, or run it on your own Firebase project instead of our relay. Licensed under Apache-2.0.
+
+Commands are end-to-end encrypted between your phones and your hub. Our relay only passes ciphertext and cannot open your door.
+
+## Not affiliated with LIXIL
+
+Famiro is not made, endorsed or supported by LIXIL. LIXIL, FamiLock and MyEntrance are LIXIL's trademarks.
+
+[Terms of Use](/terms) · [Privacy Policy](/privacy) · [特定商取引法に基づく表記](/legal) · support@sugulabs.com

@@ -39,6 +39,10 @@ const en = {
   problem_network: 'No connection',
   problem_no_invite: 'Hub could not add a phone',
   camera: 'Camera not available',
+  terms: 'Terms',
+  privacy: 'Privacy',
+  termsUrl: '/terms',
+  privacyUrl: '/privacy',
 };
 
 type Strings = typeof en;
@@ -84,6 +88,10 @@ const ja: Strings = {
   problem_network: '接続できません',
   problem_no_invite: 'ハブがスマホを追加できませんでした',
   camera: 'カメラを使えません',
+  terms: '利用規約',
+  privacy: 'プライバシー',
+  termsUrl: '/ja/terms',
+  privacyUrl: '/ja/privacy',
 };
 
 export const t: Strings = navigator.language.toLowerCase().startsWith('ja') ? ja : en;

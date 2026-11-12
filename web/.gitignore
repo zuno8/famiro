@@ -2,3 +2,8 @@ node_modules
 dist
 .env.*
 !.env.example
+/public/hub
+/public/terms
+/public/privacy
+/public/legal
+/public/ja

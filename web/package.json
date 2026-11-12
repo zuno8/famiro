@@ -3,12 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --mode staging --host",
-    "build": "tsc --noEmit && vite build --mode ${MODE:-staging}",
+    "dev": "bun scripts/pages.ts && vite --mode staging --host",
+    "build": "bun scripts/pages.ts && tsc --noEmit && vite build --mode ${MODE:-staging}",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "type-check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pages": "bun scripts/pages.ts"
   },
   "dependencies": {
     "@noble/ciphers": "2.4.0",
