@@ -140,6 +140,20 @@ key built into its app (one key per environment), the product and its own home h
 and from then on sets `paid` in every reply. A license for another home or another key is
 refused with `bad_license`.
 
+### Getting a license
+
+The hub owner signs in on the hub (Firebase Authentication, email and password) and buys once.
+The hub calls the license server with its Firebase ID token:
+
+- `POST /checkout { home: <home hash>, platforms: { ios, android, other } }` returns a Stripe
+  Checkout URL; the purchase is recorded in Stripe under the account's uid.
+- `POST /license { home, session?, move? }` returns `{ license }` for the account's purchase, or
+  `not_paid`, `moved` (another hub holds the purchase) or `move_limit` (moved less than 30 days
+  ago). The hub asks after checkout, with `move` after signing in, and daily; it drops its license
+  only on `not_paid` or `moved`, never on a failed call.
+
+The server stores nothing: Stripe holds the purchase and the home hash that holds it.
+
 ## Error codes
 
 | Code | Meaning |

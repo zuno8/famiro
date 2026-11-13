@@ -11,7 +11,9 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 | `core/` | Kotlin/JVM: crypto, envelopes, pairing, replay guard, the door controller |
 | `hub/` | Android hub app: Accessibility driver for MyEntrance, Firestore mailbox, status and pairing screens |
 | `ui/` | Shared Compose theme, components and icons for both apps |
-| `client/` | Android client app: pair by scanning the hub's QR (or a `famiro://pair` link), then lock / unlock |
+| `client/` | Android client app (replaced by `web/`, kept until the web app has run on a real door) |
+| `web/` | Famiro, the client as an installable web app (Preact, bun), plus the site pages (hub, Terms, Privacy, 特商法) built from `web/content/` |
+| `worker/` | License server (Cloudflare Worker): Stripe Checkout and signed licenses for signed-in hub accounts |
 | `cli/` | Command-line client: pair from the hub's QR, then status / lock / unlock |
 | `firestore/` | Security rules for the `famiro` database, with emulator tests |
 
@@ -36,8 +38,30 @@ famiro.staging.firebaseApiKey=<android api key>
 famiro.staging.firestoreDatabase=<database id>
 famiro.hub.staging.firebaseAppId=<hub android app id>
 famiro.client.staging.firebaseAppId=<client android app id>
-# the same five with prod. for the prod flavor
+famiro.staging.licenseServer=<license server url>
+# the same six with prod. for the prod flavor
 ```
+
+Web app (`web/`, values in `web/.env.staging` / `.env.prod`, see `.env.example`):
+
+```sh
+bun install
+bun run test && bun run lint && bun run type-check
+bun run dev                     # http://localhost:5180, pages regenerated from web/content
+MODE=prod bun run build         # dist/ for Cloudflare Pages
+```
+
+License server (`worker/`, secrets in `worker/.dev.vars`, see `.dev.vars.example`):
+
+```sh
+bun install
+bun run test && bun run lint && bun run type-check
+bun run dev                     # http://localhost:8787 (the emulator reaches it at 10.0.2.2)
+```
+
+`docs/vectors.json` is written by the Kotlin core tests (`VectorsTest`) and read by the web tests,
+so both implementations are checked against the same bytes. Delete it to regenerate after a
+deliberate protocol change.
 
 CLI:
 
@@ -54,7 +78,9 @@ cli/build/install/famiro/bin/famiro status
 2. Install the hub app, open it, turn on its Accessibility service.
 3. In the hub app, tap Allow background. Developer options → Stay awake; Screen lock → None;
    MyEntrance battery → Unrestricted.
-4. Tap Phones, set the admin password, and scan the QR from each phone to pair.
-5. Keep the phone on power within Bluetooth range of the door.
+4. Open Remote devices, set the admin password, and pair each phone with the QR or the code.
+   A paired phone can invite another phone from anywhere (Add a phone).
+5. Lock and unlock: open Lock and unlock, create an account and buy once. Status is free.
+6. Keep the phone on power within Bluetooth range of the door.
 
 famiro never redistributes MyEntrance and never talks to the lock directly.
