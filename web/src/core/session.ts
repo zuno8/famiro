@@ -1,9 +1,7 @@
 import { ProtocolError } from './b64';
 import { Channel } from './channel';
 import { type KeyPair, utf8 } from './crypto';
-import { type Envelope, Mailbox, type Op, type Reply, type ResetRequest } from './wire';
-
-const REQUEST_WINDOW_MS = 5 * 60_000;
+import { type Envelope, Mailbox, type Op, type Reply } from './wire';
 
 export class ClientSession {
   private readonly channel: Channel;
@@ -28,23 +26,13 @@ export class ClientSession {
     return Mailbox.reply(this.homeId, this.clientId);
   }
 
-  get requestId(): string {
-    return Mailbox.request(this.homeId, this.clientId);
-  }
-
-  command(op: Op, seq: number, nowMs: number, ref?: string): string {
-    const body = ref === undefined ? { op, seq, ts: nowMs } : { op, seq, ts: nowMs, ref };
-    return JSON.stringify(this.channel.seal('c2h', utf8(JSON.stringify(body))));
+  command(op: Op, seq: number, nowMs: number): string {
+    return JSON.stringify(this.channel.seal('c2h', utf8(JSON.stringify({ op, seq, ts: nowMs }))));
   }
 
   reply(text: string, seq: number): Reply | null {
     const reply = this.openJson<Reply>(text);
     return reply && reply.seq === seq ? reply : null;
-  }
-
-  resetRequest(text: string, nowMs: number): ResetRequest | null {
-    const request = this.openJson<ResetRequest>(text);
-    return request && Math.abs(nowMs - request.ts) <= REQUEST_WINDOW_MS ? request : null;
   }
 
   private openJson<T>(text: string): T | null {

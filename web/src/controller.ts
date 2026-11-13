@@ -8,14 +8,13 @@ import {
   parseOffer,
 } from './core/pairing';
 import { ClientSession } from './core/session';
-import { type DoorState, ErrorCode, type Invite, Mailbox, type Op, type Reply, type ResetRequest } from './core/wire';
+import { type DoorState, ErrorCode, type Invite, Mailbox, type Op, type Reply } from './core/wire';
 import { deviceName, platform } from './device';
 import * as relay from './relay';
 import * as store from './store';
 
 export type Problem =
   | 'code_not_found'
-  | 'request_ended'
   | 'revoked'
   | 'offline'
   | 'not_synced'
@@ -34,7 +33,6 @@ export interface State {
   busy: boolean;
   problem: Problem | null;
   updatedAt: number | null;
-  reset: ResetRequest | null;
   paid: boolean;
   update: string | null;
   invite: Invite | null;
@@ -51,7 +49,6 @@ const initial: State = {
   busy: false,
   problem: null,
   updatedAt: null,
-  reset: null,
   paid: false,
   update: null,
   invite: null,
@@ -65,8 +62,6 @@ const problemOf = (code: string): Problem => {
       return 'not_confirmed';
     case ErrorCode.busy:
       return 'busy';
-    case ErrorCode.noRequest:
-      return 'request_ended';
     case ErrorCode.noInvite:
       return 'no_invite';
     default:
@@ -78,7 +73,6 @@ export class Controller {
   private state: State = initial;
   private readonly listeners = new Set<(state: State) => void>();
   private paired: store.Paired | null = null;
-  private stopWatch: (() => void) | null = null;
 
   get current(): State {
     return this.state;
@@ -92,10 +86,7 @@ export class Controller {
   async start(): Promise<void> {
     this.paired = await store.loadPaired();
     this.set({ loading: false, paired: this.paired !== null });
-    if (this.paired) {
-      this.foreground();
-      this.refresh();
-    }
+    if (this.paired) this.refresh();
   }
 
   refresh = () => this.run('status');
@@ -108,13 +99,6 @@ export class Controller {
   invite = () => this.run('invite');
 
   closeInvite = () => this.set({ invite: null });
-
-  answerReset = (approve: boolean) => {
-    const request = this.state.reset;
-    if (!request) return;
-    this.set({ reset: null });
-    this.run(approve ? 'approve_reset' : 'decline_reset', request.ref);
-  };
 
   pairWithLink = (uri: string) => {
     if (this.state.busy) return;
@@ -140,26 +124,6 @@ export class Controller {
     this.pair(offer);
   };
 
-  foreground = () => {
-    const paired = this.paired;
-    if (!paired || this.stopWatch) return;
-    const session = this.session(paired);
-    relay
-      .watch(session.requestId, (text) => {
-        const request = session.resetRequest(text, Date.now());
-        if (request) this.set({ reset: request });
-      })
-      .then((stop) => {
-        this.stopWatch = stop;
-      })
-      .catch(() => undefined);
-  };
-
-  background = () => {
-    this.stopWatch?.();
-    this.stopWatch = null;
-  };
-
   private async pair(offer: PairingOffer) {
     const keys = generateKeyPair();
     const session = new ClientSession(keys, offer.homeId, offer.hubPublic);
@@ -177,17 +141,16 @@ export class Controller {
     await store.keepStorage();
     this.state = { ...initial, loading: false, paired: true };
     this.emit();
-    this.foreground();
     this.refresh();
   }
 
-  private async run(op: Op, ref?: string) {
+  private async run(op: Op) {
     const paired = this.paired;
     if (!paired || this.state.busy) return;
     this.set({ busy: true, problem: null });
     let reply: Reply | null;
     try {
-      reply = await this.send(paired, op, ref);
+      reply = await this.send(paired, op);
     } catch {
       return this.set({ ...this.applied(op, null), problem: 'network' });
     }
@@ -195,10 +158,10 @@ export class Controller {
     this.set(this.applied(op, reply));
   }
 
-  private async send(paired: store.Paired, op: Op, ref?: string): Promise<Reply | null> {
+  private async send(paired: store.Paired, op: Op): Promise<Reply | null> {
     const session = this.session(paired);
     const seq = await store.nextSeq();
-    await relay.put(session.commandId, session.command(op, seq, Date.now(), ref));
+    await relay.put(session.commandId, session.command(op, seq, Date.now()));
     return relay.awaitMessage(session.replyId, REPLY_TIMEOUT_MS, (text) => session.reply(text, seq));
   }
 
@@ -217,7 +180,6 @@ export class Controller {
   }
 
   private async forget() {
-    this.background();
     await store.forget();
     this.paired = null;
     this.state = { ...initial, loading: false, problem: 'revoked' };

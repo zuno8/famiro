@@ -53,7 +53,6 @@ describe('matches the Kotlin core', () => {
     const session = new ClientSession(client, vectors.homeId, hub.publicKey);
     expect(session.reply(vectors.reply, 42)).toEqual(JSON.parse(vectors.replyPlain));
     expect(session.reply(vectors.reply, 43)).toBeNull();
-    expect(session.resetRequest(vectors.resetRequest, 1_763_870_000_000)?.code).toBe('0427');
   });
 
   it('accepts the same license signature', () => {

@@ -12,7 +12,9 @@ export function App({ controller }: { controller: Controller }) {
   const [state, setState] = useState<State>(controller.current);
   useEffect(() => controller.subscribe(setState), [controller]);
   useEffect(() => {
-    const onVisibility = () => (document.hidden ? controller.background() : controller.foreground());
+    const onVisibility = () => {
+      if (!document.hidden) controller.refresh();
+    };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [controller]);
@@ -26,7 +28,6 @@ export function App({ controller }: { controller: Controller }) {
       ) : (
         <PairScreen state={state} controller={controller} />
       )}
-      {state.reset && <ResetPrompt code={state.reset.code} onAnswer={controller.answerReset} />}
       {state.invite && (
         <InviteDialog uri={state.invite.uri} code={state.invite.code} onClose={controller.closeInvite} />
       )}
@@ -167,25 +168,6 @@ function CodeDialog({ onSubmit, onClose }: { onSubmit: (code: string) => void; o
           onInput={(event) => setCode((event.target as HTMLInputElement).value.toUpperCase())}
         />
       </label>
-    </Dialog>
-  );
-}
-
-function ResetPrompt({ code, onAnswer }: { code: string; onAnswer: (approve: boolean) => void }) {
-  return (
-    <Dialog
-      title={t.resetTitle}
-      buttons={
-        <>
-          <TextButton tone="danger" onClick={() => onAnswer(false)}>
-            {t.decline}
-          </TextButton>
-          <TextButton onClick={() => onAnswer(true)}>{t.approve}</TextButton>
-        </>
-      }
-    >
-      <p>{t.resetBody}</p>
-      <p class="code">{code}</p>
     </Dialog>
   );
 }
