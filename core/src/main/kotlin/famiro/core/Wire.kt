@@ -26,8 +26,6 @@ enum class Op {
     @SerialName("status") STATUS,
     @SerialName("lock") LOCK,
     @SerialName("unlock") UNLOCK,
-    @SerialName("approve_reset") APPROVE_RESET,
-    @SerialName("decline_reset") DECLINE_RESET,
     @SerialName("license") LICENSE,
     @SerialName("invite") INVITE,
 }
@@ -51,14 +49,13 @@ object ErrorCode {
     const val NOT_CONFIRMED = "not_confirmed"
     const val BUSY = "busy"
     const val REVOKED = "revoked"
-    const val NO_REQUEST = "no_request"
     const val BAD_LICENSE = "bad_license"
     const val NOT_PAID = "not_paid"
     const val NO_INVITE = "no_invite"
 }
 
 @Serializable
-data class Command(val op: Op, val seq: Long, val ts: Long, val ref: String? = null, val license: String? = null)
+data class Command(val op: Op, val seq: Long, val ts: Long, val license: String? = null)
 
 @Serializable
 data class Reply(
@@ -72,9 +69,6 @@ data class Reply(
     val update: String? = null,
     val invite: Invite? = null,
 )
-
-@Serializable
-data class ResetRequest(val ref: String, val code: String, val ts: Long)
 
 @Serializable
 data class PairingRequest(val pub: String, val env: Envelope)
@@ -96,5 +90,4 @@ object Mailbox {
 
     fun reply(homeId: String, clientId: String) = "${homeId}_r_$clientId"
 
-    fun request(homeId: String, clientId: String) = "${homeId}_q_$clientId"
 }

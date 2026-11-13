@@ -53,12 +53,10 @@ class VectorsTest {
     private fun sealedByHub(): Map<String, String> {
         val channel = Channel.forHub(hub, homeId, client.publicKey)
         val reply = Reply(42, ResultCode.OK, DoorState.LOCKED, null, 1_763_870_003_000L, paid = true, hub = "0.2.0", invite = Invite(offer.toUri(), "ABCDE-12345"))
-        val reset = ResetRequest("ref1", "0427", 1_763_870_000_000L)
         return mapOf(
             "codeOffer" to PairingCode.seal(offer, code),
             "reply" to WireJson.encodeToString(Envelope.serializer(), channel.seal(Direction.H2C, WireJson.encodeToString(Reply.serializer(), reply).toByteArray())),
             "replyPlain" to WireJson.encodeToString(Reply.serializer(), reply),
-            "resetRequest" to WireJson.encodeToString(Envelope.serializer(), channel.seal(Direction.H2C, WireJson.encodeToString(ResetRequest.serializer(), reset).toByteArray())),
         )
     }
 
@@ -73,6 +71,5 @@ class VectorsTest {
         assertEquals(offer.toUri(), PairingCode.open(saved.getValue("codeOffer"), code)?.toUri())
         val session = ClientSession(client, homeId, hub.publicKey)
         assertEquals(saved.getValue("replyPlain"), WireJson.encodeToString(Reply.serializer(), assertNotNull(session.reply(saved.getValue("reply"), 42))))
-        assertEquals("0427", session.resetRequest(saved.getValue("resetRequest"), 1_763_870_000_000L)?.code)
     }
 }

@@ -17,8 +17,6 @@ class CommandHandler(
     private val clock: () -> Long,
     private val onOutcome: (Outcome) -> Unit = {},
     private val revoked: Allowlist = Allowlist { null },
-    private val resets: ResetDesk? = null,
-    private val onReset: (approved: Boolean) -> Unit = {},
     private val onAdmitted: (clientId: String) -> Unit = {},
     private val licensing: Licensing? = null,
     private val version: String? = null,
@@ -33,9 +31,6 @@ class CommandHandler(
         val command = decode(channel, envelope) ?: return null
         if (!replay.admit(envelope.client, command, clock())) return null
         onAdmitted(envelope.client)
-        if (command.op == Op.APPROVE_RESET || command.op == Op.DECLINE_RESET) {
-            return seal(channel, command, answerReset(envelope.client, command))
-        }
         if (command.op == Op.LICENSE) {
             return seal(channel, command, installLicense(command))
         }
@@ -58,13 +53,6 @@ class CommandHandler(
         }
 
         return seal(channel, command, outcome)
-    }
-
-    private fun answerReset(clientId: String, command: Command): Outcome {
-        val desk = resets ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
-        if (!desk.answer(clientId, command.ref)) return Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
-        onReset(command.op == Op.APPROVE_RESET)
-        return Outcome(DoorState.UNKNOWN)
     }
 
     private fun installLicense(command: Command): Outcome {
@@ -112,7 +100,7 @@ class CommandHandler(
         Op.STATUS -> door.status()
         Op.LOCK -> door.ensure(DoorState.LOCKED)
         Op.UNLOCK -> door.ensure(DoorState.UNLOCKED)
-        Op.APPROVE_RESET, Op.DECLINE_RESET, Op.LICENSE, Op.INVITE -> Outcome(DoorState.UNKNOWN, ErrorCode.NO_REQUEST)
+        Op.LICENSE, Op.INVITE -> Outcome(DoorState.UNKNOWN)
     }
 }
 
