@@ -14,7 +14,7 @@ const COMMAND = `mailbox/${HOME}_c_${CLIENT}`;
 const REPLY = `mailbox/${HOME}_r_${CLIENT}`;
 const PAIRING = `mailbox/${HOME}_p`;
 const OFFER = `mailbox/${HOME}_o`;
-const REQUEST = `mailbox/${HOME}_q_${CLIENT}`;
+const RETIRED = `mailbox/${HOME}_q_${CLIENT}`;
 
 let env: RulesTestEnvironment;
 
@@ -53,7 +53,6 @@ describe("mailbox", () => {
     await assertSucceeds(setDoc(doc(user(), COMMAND), message()));
     await assertSucceeds(setDoc(doc(user(), PAIRING), message()));
     await assertSucceeds(setDoc(doc(user(), OFFER), message()));
-    await assertSucceeds(setDoc(doc(user(), REQUEST), message()));
     await assertSucceeds(getDoc(doc(user(), OFFER)));
     await assertSucceeds(getDoc(doc(user(), REPLY)));
     await assertSucceeds(deleteDoc(doc(user(), REPLY)));
@@ -97,6 +96,12 @@ describe("mailbox", () => {
   it("other collections are closed", async () => {
     await assertFails(setDoc(doc(user(), "homes/h1"), { hubUid: "x" }));
     await assertFails(getDoc(doc(user(), "homes/h1")));
+  });
+});
+
+describe("retired ids", () => {
+  it("the old admin reset mailbox is closed", async () => {
+    await assertFails(setDoc(doc(user(), RETIRED), message()));
   });
 });
 
