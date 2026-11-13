@@ -25,7 +25,6 @@ private const val USAGE = """usage:
   famiro pair <famiro://pair?... | qr.png | hub code> <device name>
   famiro status | lock | unlock
   famiro invite                ask the hub for a code another phone can pair with remotely
-  famiro approve-reset         approve the hub's pending admin password reset
   famiro license <key.pem>     sign a license for the paired home and send it to the hub
 
 env: FAMIRO_PROJECT, FAMIRO_DATABASE, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.famiro/client.json)"""
@@ -45,7 +44,6 @@ fun main(args: Array<String>) {
         "lock" -> send(rest, stateFile, Op.LOCK)
         "unlock" -> send(rest, stateFile, Op.UNLOCK)
         "invite" -> send(rest, stateFile, Op.INVITE)
-        "approve-reset" -> approveReset(rest, stateFile)
         "license" -> license(rest, stateFile, File(args.getOrNull(1) ?: fail(USAGE)))
         else -> fail(USAGE)
     }
@@ -88,20 +86,6 @@ private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op, license: Str
     println(listOfNotNull(reply.state.name.lowercase(), reply.error, paid, reply.hub?.let { "hub $it" }, reply.update?.let { "update $it" }).joinToString(" · "))
     reply.invite?.let { println("pair with ${it.code} or ${it.uri}") }
     if (reply.error != null) exitProcess(2)
-}
-
-private fun approveReset(rest: FirestoreRest, stateFile: StateFile) {
-    val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
-    val firebase = rest.refresh(saved.uid, saved.refreshToken)
-    val session = session(saved)
-    val request = rest.take(firebase, session.requestId)?.let { session.resetRequest(it, System.currentTimeMillis()) }
-        ?: fail("no reset request from the hub")
-    println("hub code ${request.code}")
-    val seq = ClientSession.nextSeq(saved.seq, System.currentTimeMillis())
-    stateFile.save(saved.copy(refreshToken = firebase.refreshToken, seq = seq))
-    rest.put(firebase, session.commandId, session.command(Op.APPROVE_RESET, seq, System.currentTimeMillis(), request.ref))
-    val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
-    println(reply.error ?: "approved")
 }
 
 private fun awaitReply(rest: FirestoreRest, firebase: Session, session: ClientSession, seq: Long): Reply? {

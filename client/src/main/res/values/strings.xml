@@ -19,11 +19,6 @@
     <string name="refresh">Refresh</string>
     <string name="pair_help">Famiro works with Famiro Hub, an app on an Android phone with MyEntrance. On the hub, open Remote devices and tap + to show the code.</string>
     <string name="error_revoked">Removed from the hub</string>
-    <string name="reset_title">Reset hub password?</string>
-    <string name="reset_body">Your hub asks to reset its admin password. Approve only if you started this on the hub and the code matches.</string>
-    <string name="approve">Approve</string>
-    <string name="decline">Decline</string>
-    <string name="error_request_ended">Request already ended</string>
     <string name="enter_code">Enter code instead</string>
     <string name="hub_code">Hub code</string>
     <string name="ok">OK</string>

@@ -57,7 +57,6 @@ fun FamiroScreen(
     onCode: (String) -> Unit,
     onToggle: () -> Unit,
     onRefresh: () -> Unit,
-    onAnswerReset: (Boolean) -> Unit,
 ) {
     Box(
         Modifier
@@ -66,7 +65,6 @@ fun FamiroScreen(
             .safeDrawingPadding(),
     ) {
         if (state.paired) DoorScreen(state, onToggle, onRefresh) else PairScreen(state, onScan, onCode)
-        state.reset?.let { ResetPrompt(it.code, onAnswerReset) }
     }
 }
 
@@ -235,37 +233,9 @@ private fun CodeDialog(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
 
 private const val CODE_INPUT_MAX = 14
 
-@Composable
-private fun ResetPrompt(code: String, onAnswer: (Boolean) -> Unit) {
-    val palette = LocalPalette.current
-    FamiroDialog(
-        onDismiss = {},
-        title = stringResource(R.string.reset_title),
-        buttons = {
-            TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.decline), color = palette.danger) }
-            TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.approve)) }
-        },
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.reset_body), fontSize = 15.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(12.dp))
-            Text(
-                code,
-                fontSize = 36.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 8.sp,
-                color = palette.accent,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        }
-    }
-}
-
 @StringRes
 private fun problemText(problem: Problem): Int = when (problem) {
     Problem.CODE_NOT_FOUND -> R.string.error_code_not_found
-    Problem.REQUEST_ENDED -> R.string.error_request_ended
     Problem.REVOKED -> R.string.error_revoked
     Problem.OFFLINE -> R.string.error_offline
     Problem.NOT_SYNCED -> R.string.error_not_synced
