@@ -31,7 +31,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    private enum class Gate { NONE, LIST, ADD, CHANGE, ACCOUNT }
+    private enum class Gate { NONE, LIST, ADD, CHANGE, PURCHASE, ACCOUNT }
+
+    private enum class Page { HOME, PURCHASE, ACCOUNT }
 
     private data class Env(val myEntrance: Boolean, val battery: Boolean, val noScreenLock: Boolean, val deviceCount: Int)
 
@@ -45,8 +47,9 @@ class MainActivity : ComponentActivity() {
     private var passwordError by mutableStateOf<Int?>(null)
     private var naming by mutableStateOf<PairedClient?>(null)
     private var removing by mutableStateOf<PairedClient?>(null)
-    private var accountOpen by mutableStateOf(false)
+    private var page by mutableStateOf(Page.HOME)
     private var accountError by mutableStateOf<Int?>(null)
+    private var emailNote by mutableStateOf<Int?>(null)
     private val store by lazy { HubStore(applicationContext) }
     private val account by lazy { Account.of(applicationContext) }
 
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshEnv()
+        if (account.signedIn && !account.state.value.verified) lifecycleScope.launch { runCatching { account.reload() } }
         val runtime = MyEntranceService.current?.runtime ?: return
         if (runtime.activator.pendingCheckout) lifecycleScope.launch { runtime.activator.sync(move = false) }
     }
@@ -98,14 +102,24 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        if (accountOpen && runtime != null) {
-            BackHandler { accountOpen = false }
-            AccountScreen(signedIn, activation, working, accountError ?: activationError(activation.error), accountActions(runtime))
-            return
+        val checks = checks(env, accessibility = service != null, online = online, email = signedIn.verified)
+        when {
+            page == Page.PURCHASE && runtime != null -> {
+                BackHandler { page = Page.HOME }
+                PurchaseScreen(activation, working, accountError ?: activationError(activation.error), purchaseActions(runtime))
+            }
+            page == Page.ACCOUNT -> {
+                BackHandler { page = Page.HOME }
+                AccountScreen(signedIn, working, accountError, accountActions())
+            }
+            else -> Home(checks, door, env, signedIn.email.orEmpty(), activation.paid, update?.version, runtime)
         }
+        Dialogs(runtime, pending)
+    }
 
+    @Composable
+    private fun Home(checks: Checks, door: DoorView, env: Env, email: String, paid: Boolean, update: String?, runtime: HubRuntime?) {
         if (unlocked) BackHandler(onBack = ::lock)
-        val checks = checks(env, accessibility = service != null, online = online)
         HubHome(
             checks = checks,
             door = door,
@@ -122,16 +136,22 @@ class MainActivity : ComponentActivity() {
                 null
             },
             onDevices = { if (unlocked) lock() else openGate(if (env.deviceCount == 0 && checks.ready) Gate.ADD else Gate.LIST) },
-            onPassword = { openGate(Gate.CHANGE) },
+            email = email,
+            onAccount = { openGate(Gate.ACCOUNT) },
+            emailNote = emailNote,
+            onEmail = ::resendVerification,
             onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             onBattery = ::requestUnrestricted,
             onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
-            paid = activation.paid,
-            update = update?.version,
-            onActivation = { openGate(Gate.ACCOUNT) },
+            paid = paid,
+            update = update,
+            onActivation = { openGate(Gate.PURCHASE) },
             onUpdate = { runtime?.let { lifecycleScope.launch { it.updates.install() } } },
         )
+    }
 
+    @Composable
+    private fun Dialogs(runtime: HubRuntime?, pending: PendingPairing?) {
         if (gate != Gate.NONE) {
             PasswordDialog(
                 mode = if (gate == Gate.CHANGE) PasswordMode.CHANGE else PasswordMode.ENTER,
@@ -185,8 +205,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enter(target: Gate) {
-        if (target == Gate.ACCOUNT) {
-            accountOpen = true
+        if (target == Gate.PURCHASE || target == Gate.ACCOUNT) {
+            accountError = null
+            page = if (target == Gate.PURCHASE) Page.PURCHASE else Page.ACCOUNT
             accountAction { account.reload() }
             return
         }
@@ -222,17 +243,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun accountActions(runtime: HubRuntime) = AccountActions(
-        onResend = { accountAction { account.resendVerification() } },
+    private fun purchaseActions(runtime: HubRuntime) = PurchaseActions(
         onBuy = {
             accountAction {
                 runtime.activator.checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
             }
         },
+        onBack = { page = Page.HOME },
+    )
+
+    private fun accountActions() = AccountActions(
+        onChangePassword = { openGate(Gate.CHANGE) },
         onSignOut = { accountAction { account.signOut().also { lock() } } },
         onDelete = { password -> accountAction { account.delete(password).also { lock() } } },
-        onBack = { accountOpen = false },
+        onBack = { page = Page.HOME },
     )
+
+    private fun resendVerification() {
+        if (working) return
+        working = true
+        lifecycleScope.launch {
+            emailNote = try {
+                account.resendVerification()
+                R.string.email_resent
+            } catch (e: AccountException) {
+                accountErrorText(e.error)
+            } finally {
+                working = false
+            }
+        }
+    }
 
     private fun accountAction(block: suspend () -> Unit) {
         if (working) return
@@ -280,13 +320,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun checks(env: Env, accessibility: Boolean, online: Boolean) =
-        Checks(env.myEntrance, accessibility, env.battery, env.noScreenLock, online)
+    private fun checks(env: Env, accessibility: Boolean, online: Boolean, email: Boolean) =
+        Checks(env.myEntrance, accessibility, env.battery, env.noScreenLock, online, email)
 
     private fun startAdding() {
         val runtime = MyEntranceService.current?.runtime ?: return
         val env = env ?: return
-        if (!checks(env, accessibility = true, online = runtime.online.value).ready) return
+        if (!checks(env, accessibility = true, online = runtime.online.value, email = account.state.value.verified).ready) return
         val (uri, shortCode) = runtime.openPairing()
         code = shortCode
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -300,7 +340,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun lock() {
-        accountOpen = false
+        page = Page.HOME
         stopAdding()
         closeGate()
         naming = null

@@ -55,10 +55,8 @@
     <string name="email">Email</string>
     <string name="create_account">Create account</string>
     <string name="sign_in">Sign in</string>
-    <string name="verify_email">Open the link we emailed you, then come back.</string>
     <string name="price">¥3,000, one time</string>
     <string name="buy">Buy</string>
-    <string name="resend">Resend email</string>
     <string name="sign_out">Sign out</string>
     <string name="delete_account">Delete account</string>
     <string name="delete_account_confirm">Delete your account?</string>
@@ -73,4 +71,9 @@
     <string name="activation_failed">Could not reach the license server. Try again.</string>
     <string name="move_limit">This purchase moved to another hub recently. Try again later or contact support.</string>
     <string name="reset_sent">Password reset email sent</string>
+    <string name="account">Account</string>
+    <string name="email_status">Email</string>
+    <string name="email_unconfirmed">Open the link we sent to %1$s</string>
+    <string name="email_resent">Sent again to %1$s</string>
+    <string name="email_confirmed">Confirmed</string>
 </resources>

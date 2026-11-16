@@ -77,8 +77,8 @@ import famiro.ui.R as UiR
 import famiro.ui.TopBar
 import java.util.Date
 
-data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean) {
-    val ready: Boolean get() = myEntrance && accessibility && battery && screenLock && relay
+data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean, val email: Boolean) {
+    val ready: Boolean get() = myEntrance && accessibility && battery && screenLock && relay && email
 }
 
 data class DoorView(val state: DoorState = DoorState.UNKNOWN, val error: String? = null, val checkedAt: Long? = null)
@@ -192,7 +192,10 @@ fun HubHome(
     deviceCount: Int,
     devices: DevicesPanel?,
     onDevices: () -> Unit,
-    onPassword: () -> Unit,
+    email: String,
+    onAccount: () -> Unit,
+    emailNote: Int?,
+    onEmail: () -> Unit,
     onAccessibility: () -> Unit,
     onBattery: () -> Unit,
     onScreenLock: () -> Unit,
@@ -210,18 +213,28 @@ fun HubHome(
             Spacer(Modifier.height(16.dp))
             DevicesCard(deviceCount, checks.ready, devices, onToggle = onDevices)
             Spacer(Modifier.height(16.dp))
-            ActivationCard(paid, onActivation)
+            ActivationCard(paid, checks.ready, onActivation)
             SectionTitle(stringResource(R.string.status))
             HubCard {
-                StatusRow(R.string.myentrance, R.string.myentrance_hint, checks.myEntrance, null)
+                StatusRow(R.string.myentrance, stringResource(R.string.myentrance_hint), checks.myEntrance, null)
                 RowDivider()
-                StatusRow(R.string.accessibility, R.string.accessibility_hint, checks.accessibility, onAccessibility)
+                StatusRow(R.string.accessibility, stringResource(R.string.accessibility_hint), checks.accessibility, onAccessibility)
                 RowDivider()
-                StatusRow(R.string.battery, R.string.battery_hint, checks.battery, onBattery)
+                StatusRow(R.string.battery, stringResource(R.string.battery_hint), checks.battery, onBattery)
                 RowDivider()
-                StatusRow(R.string.screen_lock, R.string.screen_lock_hint, checks.screenLock, onScreenLock)
+                StatusRow(R.string.screen_lock, stringResource(R.string.screen_lock_hint), checks.screenLock, onScreenLock)
                 RowDivider()
-                StatusRow(R.string.relay, R.string.relay_hint, checks.relay, null)
+                StatusRow(R.string.relay, stringResource(R.string.relay_hint), checks.relay, null)
+                RowDivider()
+                StatusRow(
+                    R.string.email_status,
+                    when {
+                        checks.email -> stringResource(R.string.email_confirmed)
+                        else -> stringResource(emailNote ?: R.string.email_unconfirmed, email)
+                    },
+                    checks.email,
+                    onEmail,
+                )
             }
             Spacer(Modifier.height(16.dp))
             HubCard {
@@ -229,7 +242,7 @@ fun HubHome(
                     LinkRow(UiR.drawable.ic_refresh, stringResource(R.string.update_to, update), palette.accent, onUpdate)
                     RowDivider()
                 }
-                LinkRow(UiR.drawable.ic_key, stringResource(R.string.change_password), palette.muted, onPassword)
+                LinkRow(UiR.drawable.ic_person, stringResource(R.string.account), palette.muted, onAccount, detail = email)
             }
             Spacer(Modifier.height(32.dp))
         }
@@ -237,14 +250,25 @@ fun HubHome(
 }
 
 @Composable
-private fun LinkRow(icon: Int, text: String, tint: Color, onClick: () -> Unit) {
+internal fun LinkRow(
+    icon: Int,
+    text: String,
+    tint: Color,
+    onClick: () -> Unit,
+    detail: String? = null,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    enabled: Boolean = true,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp).height(56.dp),
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp).height(if (detail == null) 56.dp else 68.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
-        Text(text, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(text, fontSize = 16.sp, color = textColor)
+            if (detail != null) Text(detail, fontSize = 13.sp, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = LocalPalette.current.muted, modifier = Modifier.size(22.dp))
     }
 }
@@ -261,12 +285,12 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun RowDivider() {
+internal fun RowDivider() {
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = LocalPalette.current.muted.copy(alpha = 0.15f))
 }
 
 @Composable
-private fun StatusRow(label: Int, hint: Int, ok: Boolean, onFix: (() -> Unit)?) {
+private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)?) {
     val palette = LocalPalette.current
     val actionable = !ok && onFix != null
     Row(
@@ -286,7 +310,7 @@ private fun StatusRow(label: Int, hint: Int, ok: Boolean, onFix: (() -> Unit)?) 
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Text(stringResource(hint), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
+            Text(hint, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
         }
         if (actionable) {
             Spacer(Modifier.width(6.dp))
@@ -496,7 +520,7 @@ internal fun HubCard(modifier: Modifier = Modifier, content: @Composable () -> U
 }
 
 @Composable
-private fun IconBadge(icon: Int, color: Color, size: androidx.compose.ui.unit.Dp) {
+internal fun IconBadge(icon: Int, color: Color, size: androidx.compose.ui.unit.Dp) {
     Box(
         Modifier
             .size(size)
@@ -627,7 +651,7 @@ private fun PasswordField(value: String, label: Int, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun ErrorLine(error: Int?) {
+internal fun ErrorLine(error: Int?) {
     ErrorText(error?.let { stringResource(it) } ?: "")
 }
 

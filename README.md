@@ -78,7 +78,8 @@ cli/build/install/famiro/bin/famiro status
 2. Install the hub app, open it, turn on its Accessibility service.
 3. In the hub app, tap Allow background. Developer options → Stay awake; Screen lock → None;
    MyEntrance battery → Unrestricted.
-4. Create an account (email and password) on the hub's first screen.
+4. Create an account (email and password) on the hub's first screen and open the link in the email.
+   Every item under Status must be green before pairing or buying.
 5. Open Remote devices and pair each phone with the QR or the code. A paired phone can invite
    another phone from anywhere (Add a phone).
 6. Lock and unlock: open Lock and unlock and buy once. Status is free.

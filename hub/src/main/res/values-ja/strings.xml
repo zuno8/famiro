@@ -51,10 +51,8 @@
     <string name="email">メールアドレス</string>
     <string name="create_account">アカウント作成</string>
     <string name="sign_in">ログイン</string>
-    <string name="verify_email">お送りしたメールのリンクを開いてから、戻ってきてください。</string>
     <string name="price">¥3,000（買い切り）</string>
     <string name="buy">購入する</string>
-    <string name="resend">メールを再送</string>
     <string name="sign_out">ログアウト</string>
     <string name="delete_account">アカウントを削除</string>
     <string name="delete_account_confirm">アカウントを削除しますか？</string>
@@ -69,4 +67,9 @@
     <string name="activation_failed">ライセンスサーバーに接続できませんでした。もう一度お試しください。</string>
     <string name="move_limit">この購入は最近別のハブに移動しました。しばらくしてからお試しいただくか、サポートにご連絡ください。</string>
     <string name="reset_sent">パスワード再設定のメールを送りました</string>
+    <string name="account">アカウント</string>
+    <string name="email_status">メール</string>
+    <string name="email_unconfirmed">%1$s に送ったリンクを開いてください</string>
+    <string name="email_resent">%1$s に再送しました</string>
+    <string name="email_confirmed">確認済み</string>
 </resources>
