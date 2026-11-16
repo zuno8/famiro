@@ -12,7 +12,7 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 | `hub/` | Android hub app: Accessibility driver for MyEntrance, Firestore mailbox, status and pairing screens |
 | `ui/` | Shared Compose theme, components and icons for both apps |
 | `client/` | Android client app (replaced by `web/`, kept until the web app has run on a real door) |
-| `web/` | Famiro, the client as an installable web app (Preact, bun), plus the site pages (hub, Terms, Privacy, 特商法) built from `web/content/` |
+| `web/` | Famiro, the client as an installable web app (Preact, bun), plus the site pages (hub, Terms, Privacy) built from `web/content/` |
 | `worker/` | License server (Cloudflare Worker): Stripe Checkout and signed licenses for signed-in hub accounts |
 | `cli/` | Command-line client: pair from the hub's QR, then status / lock / unlock |
 | `firestore/` | Security rules for the `famiro` database, with emulator tests |

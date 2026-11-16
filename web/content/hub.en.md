@@ -34,4 +34,4 @@ Commands are end-to-end encrypted between your phones and your hub. Our relay on
 
 Famiro is not made, endorsed or supported by LIXIL. LIXIL, FamiLock and MyEntrance are LIXIL's trademarks.
 
-[Terms of Use](/terms) · [Privacy Policy](/privacy) · [特定商取引法に基づく表記](/legal) · support@sugulabs.com
+[Terms of Use](/terms) · [Privacy Policy](/privacy) · [特定商取引法に基づく表記](https://sugulabs.com/legal/tokushoho) · support@sugulabs.com
