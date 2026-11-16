@@ -273,7 +273,7 @@ class MainActivity : ComponentActivity() {
             try {
                 block()
             } catch (e: AccountException) {
-                passwordError = accountErrorText(e.error)
+                passwordError = if (e.error == AccountError.WRONG_PASSWORD) R.string.wrong_password else accountErrorText(e.error)
             } finally {
                 working = false
             }
