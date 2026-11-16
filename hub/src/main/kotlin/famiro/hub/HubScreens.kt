@@ -2,6 +2,8 @@ package famiro.hub
 
 import android.graphics.Bitmap
 import android.text.format.DateFormat
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import android.text.format.DateUtils
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -63,9 +65,9 @@ import famiro.core.PairedClient
 import famiro.ui.FamiroDialog
 import famiro.ui.LocalPalette
 import famiro.ui.PillButton
+import famiro.ui.R as UiR
 import famiro.ui.TopBar
 import java.util.Date
-import famiro.ui.R as UiR
 
 data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean) {
     val ready: Boolean get() = myEntrance && accessibility && battery && screenLock && relay
@@ -83,36 +85,58 @@ fun HubFrame(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+private enum class Entry { CREATE, SIGN_IN }
+
 @Composable
-fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onSignIn: (String, String) -> Unit, onForgot: (String) -> Unit) {
+fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onSignIn: (String, String) -> Unit, onForgot: (String) -> Unit, onLeave: () -> Unit) {
+    var entry by rememberSaveable { mutableStateOf<Entry?>(null) }
+    val current = entry
+    if (current == null) {
+        Welcome(onCreate = { entry = Entry.CREATE }, onSignIn = { entry = Entry.SIGN_IN })
+        return
+    }
+    val leave = { entry = null; onLeave() }
+    BackHandler(onBack = leave)
+    EntryForm(current, busy, error, onBack = leave, onSubmit = if (current == Entry.CREATE) onCreate else onSignIn, onForgot = onForgot)
+}
+
+@Composable
+private fun Welcome(onCreate: () -> Unit, onSignIn: () -> Unit) {
     val palette = LocalPalette.current
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var creating by remember { mutableStateOf(false) }
-    val ready = email.isNotBlank() && password.isNotEmpty() && !busy
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
-        IconBadge(UiR.drawable.ic_lock, palette.accent, 72.dp)
-        Spacer(Modifier.height(24.dp))
+        IconBadge(UiR.drawable.ic_lock, palette.accent, 96.dp)
+        Spacer(Modifier.weight(1f))
+        PillButton(stringResource(R.string.create_account), palette.accent, enabled = true, onClick = onCreate)
+        TextButton(onClick = onSignIn, modifier = Modifier.padding(vertical = 8.dp)) {
+            Text(stringResource(R.string.sign_in))
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun EntryForm(entry: Entry, busy: Boolean, error: Int?, onBack: () -> Unit, onSubmit: (String, String) -> Unit, onForgot: (String) -> Unit) {
+    val palette = LocalPalette.current
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    val title = stringResource(if (entry == Entry.CREATE) R.string.create_account else R.string.sign_in)
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        TopBar(title, onBack = onBack)
+        Spacer(Modifier.height(32.dp))
         EmailField(email) { email = it }
         Spacer(Modifier.height(8.dp))
         PasswordField(password, R.string.password) { password = it }
         ErrorLine(error)
-        TextButton(onClick = { onForgot(email) }, enabled = !creating && email.isNotBlank() && !busy) {
-            Text(stringResource(R.string.forgot), color = palette.muted)
+        if (entry == Entry.SIGN_IN) {
+            TextButton(onClick = { onForgot(email) }, enabled = email.isNotBlank() && !busy) {
+                Text(stringResource(R.string.forgot), color = palette.muted)
+            }
         }
         Spacer(Modifier.weight(1f))
-        PillButton(
-            stringResource(if (creating) R.string.create_account else R.string.sign_in),
-            palette.accent,
-            enabled = ready,
-            onClick = { if (creating) onCreate(email, password) else onSignIn(email, password) },
-        )
-        TextButton(onClick = { creating = !creating }, enabled = !busy, modifier = Modifier.padding(vertical = 8.dp)) {
-            Text(stringResource(if (creating) R.string.sign_in else R.string.create_account))
-        }
-        Spacer(Modifier.height(16.dp))
+        PillButton(title, palette.accent, enabled = email.isNotBlank() && password.isNotEmpty() && !busy, onClick = { onSubmit(email, password) })
+        Spacer(Modifier.height(32.dp))
     }
 }
 

@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onForgot = { email -> accountAction { account.resetPassword(email).also { accountError = R.string.reset_sent } } },
+                onLeave = { accountError = null },
             )
             return
         }
