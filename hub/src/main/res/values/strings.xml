@@ -79,4 +79,5 @@
     <string name="continue_label">Continue</string>
     <string name="confirm_sent_to">We sent a link to</string>
     <string name="confirm_open">Open it, then come back.</string>
+    <string name="confirm_sign_out">Sign out?</string>
 </resources>

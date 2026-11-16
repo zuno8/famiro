@@ -75,4 +75,5 @@
     <string name="continue_label">続ける</string>
     <string name="confirm_sent_to">確認用のリンクを送りました</string>
     <string name="confirm_open">リンクを開いてから、戻ってきてください。</string>
+    <string name="confirm_sign_out">ログアウトしますか？</string>
 </resources>

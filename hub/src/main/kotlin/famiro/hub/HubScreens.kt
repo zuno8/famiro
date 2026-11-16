@@ -142,6 +142,7 @@ fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onS
 @Composable
 fun ConfirmEmail(email: String, busy: Boolean, note: Int?, onContinue: () -> Unit, onResend: () -> Unit, onSignOut: () -> Unit) {
     val palette = LocalPalette.current
+    var signingOut by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             Modifier
@@ -182,8 +183,17 @@ fun ConfirmEmail(email: String, busy: Boolean, note: Int?, onContinue: () -> Uni
             PillButton(stringResource(R.string.continue_label), palette.accent, enabled = !busy, onClick = onContinue, modifier = Modifier)
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onResend, enabled = !busy) { Text(stringResource(R.string.send_again)) }
-            TextButton(onClick = onSignOut, enabled = !busy) { Text(stringResource(R.string.sign_out), color = palette.muted) }
+            TextButton(onClick = { signingOut = true }, enabled = !busy) { Text(stringResource(R.string.sign_out), color = palette.muted) }
         }
+    }
+    if (signingOut) {
+        ConfirmSignOut(
+            onSignOut = {
+                signingOut = false
+                onSignOut()
+            },
+            onCancel = { signingOut = false },
+        )
     }
 }
 
@@ -637,6 +647,18 @@ fun ConfirmRemove(name: String, onRemove: () -> Unit, onCancel: () -> Unit) {
 }
 
 @Composable
+fun ConfirmSignOut(onSignOut: () -> Unit, onCancel: () -> Unit) {
+    FamiroDialog(
+        onDismiss = onCancel,
+        title = stringResource(R.string.confirm_sign_out),
+        buttons = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out), color = LocalPalette.current.danger) }
+        },
+    )
+}
+
+@Composable
 fun ConfirmPairing(suggested: String, onAdd: (String) -> Unit, onCancel: () -> Unit) {
     var name by remember(suggested) { mutableStateOf(suggested.take(NAME_MAX)) }
     FamiroDialog(
@@ -663,7 +685,7 @@ private fun NameField(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PasswordField(value: String, label: Int, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null, onChange: (String) -> Unit) {
+internal fun PasswordField(value: String, label: Int, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null, onChange: (String) -> Unit) {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,

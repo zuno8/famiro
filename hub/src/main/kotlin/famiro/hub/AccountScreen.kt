@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,8 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,6 +124,7 @@ fun PurchaseScreen(activation: Activation, busy: Boolean, error: Int?, actions: 
 fun AccountScreen(account: AccountState, busy: Boolean, error: Int?, actions: AccountActions) {
     val palette = LocalPalette.current
     var deleting by remember { mutableStateOf(false) }
+    var signingOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.account), onBack = actions.onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -151,7 +147,7 @@ fun AccountScreen(account: AccountState, busy: Boolean, error: Int?, actions: Ac
             HubCard {
                 LinkRow(UiR.drawable.ic_key, stringResource(R.string.change_password), palette.muted, actions.onChangePassword, enabled = !busy)
                 RowDivider()
-                LinkRow(UiR.drawable.ic_logout, stringResource(R.string.sign_out), palette.muted, actions.onSignOut, enabled = !busy)
+                LinkRow(UiR.drawable.ic_logout, stringResource(R.string.sign_out), palette.muted, { signingOut = true }, enabled = !busy)
             }
             Spacer(Modifier.height(16.dp))
             HubCard {
@@ -159,6 +155,15 @@ fun AccountScreen(account: AccountState, busy: Boolean, error: Int?, actions: Ac
             }
             Box(Modifier.padding(horizontal = 40.dp, vertical = 8.dp)) { ErrorLine(error) }
         }
+    }
+    if (signingOut) {
+        ConfirmSignOut(
+            onSignOut = {
+                signingOut = false
+                actions.onSignOut()
+            },
+            onCancel = { signingOut = false },
+        )
     }
     if (deleting) {
         DeleteDialog(
@@ -184,14 +189,6 @@ private fun DeleteDialog(onDelete: (String) -> Unit, onCancel: () -> Unit) {
             }
         },
     ) {
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text(stringResource(R.string.password)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            shape = RoundedCornerShape(14.dp),
-        )
+        PasswordField(password, R.string.password) { password = it }
     }
 }
