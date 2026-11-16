@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
     private var removing by mutableStateOf<PairedClient?>(null)
     private var page by mutableStateOf(Page.HOME)
     private var accountError by mutableStateOf<Int?>(null)
-    private var emailNote by mutableStateOf<Int?>(null)
+    private var confirmNote by mutableStateOf<Int?>(null)
     private val store by lazy { HubStore(applicationContext) }
     private val account by lazy { Account.of(applicationContext) }
 
@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
             FirstRun(
                 busy = working,
                 error = accountError,
-                onCreate = { email, password -> accountAction { account.create(email, password) } },
+                onCreate = { email, password -> accountAction { account.create(email, password).also { confirmNote = null } } },
                 onSignIn = { email, password ->
                     accountAction {
                         account.signIn(email, password)
@@ -102,7 +102,19 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        val checks = checks(env, accessibility = service != null, online = online, email = signedIn.verified)
+        if (!signedIn.verified) {
+            ConfirmEmail(
+                email = signedIn.email.orEmpty(),
+                busy = working,
+                note = confirmNote,
+                onContinue = { confirmAction { account.reload().let { if (account.state.value.verified) null else R.string.not_confirmed } } },
+                onResend = { confirmAction { account.resendVerification().let { R.string.confirm_sent } } },
+                onSignOut = { confirmAction { account.signOut().let { null } } },
+            )
+            return
+        }
+
+        val checks = checks(env, accessibility = service != null, online = online)
         when {
             page == Page.PURCHASE && runtime != null -> {
                 BackHandler { page = Page.HOME }
@@ -138,8 +150,6 @@ class MainActivity : ComponentActivity() {
             onDevices = { if (unlocked) lock() else openGate(if (env.deviceCount == 0 && checks.ready) Gate.ADD else Gate.LIST) },
             email = email,
             onAccount = { openGate(Gate.ACCOUNT) },
-            emailNote = emailNote,
-            onEmail = ::resendVerification,
             onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             onBattery = ::requestUnrestricted,
             onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
@@ -259,13 +269,13 @@ class MainActivity : ComponentActivity() {
         onBack = { page = Page.HOME },
     )
 
-    private fun resendVerification() {
+    private fun confirmAction(block: suspend () -> Int?) {
         if (working) return
         working = true
+        confirmNote = null
         lifecycleScope.launch {
-            emailNote = try {
-                account.resendVerification()
-                R.string.email_resent
+            confirmNote = try {
+                block()
             } catch (e: AccountException) {
                 accountErrorText(e.error)
             } finally {
@@ -320,13 +330,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun checks(env: Env, accessibility: Boolean, online: Boolean, email: Boolean) =
-        Checks(env.myEntrance, accessibility, env.battery, env.noScreenLock, online, email)
+    private fun checks(env: Env, accessibility: Boolean, online: Boolean) =
+        Checks(env.myEntrance, accessibility, env.battery, env.noScreenLock, online)
 
     private fun startAdding() {
         val runtime = MyEntranceService.current?.runtime ?: return
         val env = env ?: return
-        if (!checks(env, accessibility = true, online = runtime.online.value, email = account.state.value.verified).ready) return
+        if (!checks(env, accessibility = true, online = runtime.online.value).ready) return
         val (uri, shortCode) = runtime.openPairing()
         code = shortCode
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

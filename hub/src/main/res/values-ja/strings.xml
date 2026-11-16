@@ -68,8 +68,11 @@
     <string name="move_limit">この購入は最近別のハブに移動しました。しばらくしてからお試しいただくか、サポートにご連絡ください。</string>
     <string name="reset_sent">パスワード再設定のメールを送りました</string>
     <string name="account">アカウント</string>
-    <string name="email_status">メール</string>
-    <string name="email_unconfirmed">%1$s に送ったリンクを開いてください</string>
-    <string name="email_resent">%1$s に再送しました</string>
-    <string name="email_confirmed">確認済み</string>
+    <string name="confirm_title">メールアドレスの確認</string>
+    <string name="confirm_sent">再送しました</string>
+    <string name="not_confirmed">まだ確認されていません</string>
+    <string name="send_again">再送する</string>
+    <string name="continue_label">続ける</string>
+    <string name="confirm_sent_to">確認用のリンクを送りました</string>
+    <string name="confirm_open">リンクを開いてから、戻ってきてください。</string>
 </resources>

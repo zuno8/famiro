@@ -72,8 +72,11 @@
     <string name="move_limit">This purchase moved to another hub recently. Try again later or contact support.</string>
     <string name="reset_sent">Password reset email sent</string>
     <string name="account">Account</string>
-    <string name="email_status">Email</string>
-    <string name="email_unconfirmed">Open the link we sent to %1$s</string>
-    <string name="email_resent">Sent again to %1$s</string>
-    <string name="email_confirmed">Confirmed</string>
+    <string name="confirm_title">Confirm your email</string>
+    <string name="confirm_sent">Sent again</string>
+    <string name="not_confirmed">Not confirmed yet</string>
+    <string name="send_again">Send again</string>
+    <string name="continue_label">Continue</string>
+    <string name="confirm_sent_to">We sent a link to</string>
+    <string name="confirm_open">Open it, then come back.</string>
 </resources>

@@ -77,8 +77,8 @@ import famiro.ui.R as UiR
 import famiro.ui.TopBar
 import java.util.Date
 
-data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean, val email: Boolean) {
-    val ready: Boolean get() = myEntrance && accessibility && battery && screenLock && relay && email
+data class Checks(val myEntrance: Boolean, val accessibility: Boolean, val battery: Boolean, val screenLock: Boolean, val relay: Boolean) {
+    val ready: Boolean get() = myEntrance && accessibility && battery && screenLock && relay
 }
 
 data class DoorView(val state: DoorState = DoorState.UNKNOWN, val error: String? = null, val checkedAt: Long? = null)
@@ -140,6 +140,54 @@ fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onS
 }
 
 @Composable
+fun ConfirmEmail(email: String, busy: Boolean, note: Int?, onContinue: () -> Unit, onResend: () -> Unit, onSignOut: () -> Unit) {
+    val palette = LocalPalette.current
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 32.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IconBadge(UiR.drawable.ic_mail, palette.accent, 72.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.confirm_title),
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.confirm_sent_to), fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, color = palette.muted)
+            Text(
+                email,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(stringResource(R.string.confirm_open), fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, color = palette.muted)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                note?.let { stringResource(it) } ?: "",
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center,
+                color = if (note == R.string.confirm_sent) palette.accent else palette.danger,
+                modifier = Modifier.height(18.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            PillButton(stringResource(R.string.continue_label), palette.accent, enabled = !busy, onClick = onContinue, modifier = Modifier)
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onResend, enabled = !busy) { Text(stringResource(R.string.send_again)) }
+            TextButton(onClick = onSignOut, enabled = !busy) { Text(stringResource(R.string.sign_out), color = palette.muted) }
+        }
+    }
+}
+
+@Composable
 private fun EntrySwitch(selected: Entry, enabled: Boolean, onSelect: (Entry) -> Unit) {
     val palette = LocalPalette.current
     val track = RoundedCornerShape(24.dp)
@@ -194,8 +242,6 @@ fun HubHome(
     onDevices: () -> Unit,
     email: String,
     onAccount: () -> Unit,
-    emailNote: Int?,
-    onEmail: () -> Unit,
     onAccessibility: () -> Unit,
     onBattery: () -> Unit,
     onScreenLock: () -> Unit,
@@ -225,16 +271,7 @@ fun HubHome(
                 StatusRow(R.string.screen_lock, stringResource(R.string.screen_lock_hint), checks.screenLock, onScreenLock)
                 RowDivider()
                 StatusRow(R.string.relay, stringResource(R.string.relay_hint), checks.relay, null)
-                RowDivider()
-                StatusRow(
-                    R.string.email_status,
-                    when {
-                        checks.email -> stringResource(R.string.email_confirmed)
-                        else -> stringResource(emailNote ?: R.string.email_unconfirmed, email)
-                    },
-                    checks.email,
-                    onEmail,
-                )
+
             }
             Spacer(Modifier.height(16.dp))
             HubCard {
