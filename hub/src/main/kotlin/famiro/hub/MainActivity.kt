@@ -31,9 +31,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    private enum class Gate { NONE, LIST, ADD, CHANGE, PURCHASE, ACCOUNT }
+    private enum class Gate { NONE, LIST, ADD, CHANGE, ACCOUNT }
 
-    private enum class Page { HOME, PURCHASE, ACCOUNT }
+    private enum class Page { HOME, ACCOUNT }
 
     private data class Env(val myEntrance: Boolean, val battery: Boolean, val noScreenLock: Boolean, val deviceCount: Int)
 
@@ -88,7 +88,10 @@ class MainActivity : ComponentActivity() {
             FirstRun(
                 busy = working,
                 error = accountError,
-                onCreate = { email, password -> accountAction { account.create(email, password).also { confirmNote = null } } },
+                onCreate = { email, password -> accountAction { account.create(email, password).also {
+                            AdminSession.confirm()
+                            confirmNote = null
+                        } } },
                 onSignIn = { email, password ->
                     accountAction {
                         account.signIn(email, password)
@@ -116,13 +119,16 @@ class MainActivity : ComponentActivity() {
 
         val checks = checks(env, accessibility = service != null, online = online)
         when {
-            page == Page.PURCHASE && runtime != null -> {
-                BackHandler { page = Page.HOME }
-                PurchaseScreen(activation, working, accountError ?: activationError(activation.error), purchaseActions(runtime))
-            }
             page == Page.ACCOUNT -> {
                 BackHandler { page = Page.HOME }
-                AccountScreen(signedIn, working, accountError, accountActions())
+                AccountScreen(
+                    signedIn,
+                    activation,
+                    ready = checks.ready && runtime != null,
+                    busy = working,
+                    error = accountError ?: activationError(activation.error),
+                    actions = accountActions(runtime),
+                )
             }
             else -> Home(checks, door, env, signedIn.email.orEmpty(), activation.paid, update?.version, runtime)
         }
@@ -155,7 +161,7 @@ class MainActivity : ComponentActivity() {
             onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
             paid = paid,
             update = update,
-            onActivation = { openGate(Gate.PURCHASE) },
+            onActivation = { openGate(Gate.ACCOUNT) },
             onUpdate = { runtime?.let { lifecycleScope.launch { it.updates.install() } } },
         )
     }
@@ -215,9 +221,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enter(target: Gate) {
-        if (target == Gate.PURCHASE || target == Gate.ACCOUNT) {
+        if (target == Gate.ACCOUNT) {
             accountError = null
-            page = if (target == Gate.PURCHASE) Page.PURCHASE else Page.ACCOUNT
+            page = Page.ACCOUNT
             accountAction { account.reload() }
             return
         }
@@ -253,16 +259,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun purchaseActions(runtime: HubRuntime) = PurchaseActions(
+    private fun accountActions(runtime: HubRuntime?) = AccountActions(
         onBuy = {
             accountAction {
-                runtime.activator.checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                runtime?.activator?.checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
             }
         },
-        onBack = { page = Page.HOME },
-    )
-
-    private fun accountActions() = AccountActions(
         onChangePassword = { openGate(Gate.CHANGE) },
         onSignOut = { accountAction { account.signOut().also { lock() } } },
         onDelete = { password -> accountAction { account.delete(password).also { lock() } } },

@@ -47,7 +47,6 @@
     <string name="add_blocked">先に「状態」の項目を解決してください</string>
     <string name="activation">施錠・解錠</string>
     <string name="active">このハブで有効</string>
-    <string name="not_active">未有効</string>
     <string name="email">メールアドレス</string>
     <string name="create_account">アカウント作成</string>
     <string name="sign_in">ログイン</string>
@@ -67,7 +66,6 @@
     <string name="activation_failed">ライセンスサーバーに接続できませんでした。もう一度お試しください。</string>
     <string name="move_limit">この購入は最近別のハブに移動しました。しばらくしてからお試しいただくか、サポートにご連絡ください。</string>
     <string name="reset_sent">パスワード再設定のメールを送りました</string>
-    <string name="account">アカウント</string>
     <string name="confirm_title">メールアドレスの確認</string>
     <string name="confirm_sent">再送しました</string>
     <string name="not_confirmed">まだ確認されていません</string>
@@ -76,4 +74,7 @@
     <string name="confirm_sent_to">確認用のリンクを送りました</string>
     <string name="confirm_open">リンクを開いてから、戻ってきてください。</string>
     <string name="confirm_sign_out">ログアウトしますか？</string>
+    <string name="account_payment">アカウントと支払い</string>
+    <string name="paid_hint">有料アカウントで使えます</string>
+    <string name="relay_needs_accessibility">ユーザー補助が必要です</string>
 </resources>

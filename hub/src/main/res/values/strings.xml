@@ -51,7 +51,6 @@
     <string name="add_blocked">Fix the items under Status first</string>
     <string name="activation">Lock and unlock</string>
     <string name="active">Active on this hub</string>
-    <string name="not_active">Not active</string>
     <string name="email">Email</string>
     <string name="create_account">Create account</string>
     <string name="sign_in">Sign in</string>
@@ -71,7 +70,6 @@
     <string name="activation_failed">Could not reach the license server. Try again.</string>
     <string name="move_limit">This purchase moved to another hub recently. Try again later or contact support.</string>
     <string name="reset_sent">Password reset email sent</string>
-    <string name="account">Account</string>
     <string name="confirm_title">Confirm your email</string>
     <string name="confirm_sent">Sent again</string>
     <string name="not_confirmed">Not confirmed yet</string>
@@ -80,4 +78,7 @@
     <string name="confirm_sent_to">We sent a link to</string>
     <string name="confirm_open">Open it, then come back.</string>
     <string name="confirm_sign_out">Sign out?</string>
+    <string name="account_payment">Account &amp; payment</string>
+    <string name="paid_hint">Possible with a paid account</string>
+    <string name="relay_needs_accessibility">Needs Accessibility</string>
 </resources>

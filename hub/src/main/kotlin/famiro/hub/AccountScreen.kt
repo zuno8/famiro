@@ -37,12 +37,8 @@ import famiro.ui.PillButton
 import famiro.ui.R as UiR
 import famiro.ui.TopBar
 
-class PurchaseActions(
-    val onBuy: () -> Unit,
-    val onBack: () -> Unit,
-)
-
 class AccountActions(
+    val onBuy: () -> Unit,
     val onChangePassword: () -> Unit,
     val onSignOut: () -> Unit,
     val onDelete: (String) -> Unit,
@@ -50,83 +46,12 @@ class AccountActions(
 )
 
 @Composable
-fun ActivationCard(paid: Boolean, ready: Boolean, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    HubCard(Modifier.clickable(enabled = ready, onClick = onClick)) {
-        Row(Modifier.padding(horizontal = 20.dp).height(68.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(if (paid) UiR.drawable.ic_check else UiR.drawable.ic_lock),
-                contentDescription = null,
-                tint = if (paid && ready) palette.locked else palette.muted,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.activation),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (ready) MaterialTheme.colorScheme.onSurface else palette.muted,
-                )
-                Text(
-                    stringResource(
-                        when {
-                            !ready -> R.string.add_blocked
-                            paid -> R.string.active
-                            else -> R.string.not_active
-                        },
-                    ),
-                    fontSize = 13.sp,
-                    color = if (ready) palette.muted else palette.unlocked,
-                )
-            }
-            Icon(
-                painterResource(UiR.drawable.ic_chevron),
-                contentDescription = null,
-                tint = palette.muted.copy(alpha = if (ready) 1f else 0.4f),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-@Composable
-fun PurchaseScreen(activation: Activation, busy: Boolean, error: Int?, actions: PurchaseActions) {
-    val palette = LocalPalette.current
-    val paid = activation.paid
-    Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.activation), onBack = actions.onBack)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                IconBadge(if (paid) UiR.drawable.ic_check else UiR.drawable.ic_lock, if (paid) palette.locked else palette.accent, 72.dp)
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    stringResource(if (paid) R.string.active else R.string.price),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                if (!paid) {
-                    ErrorLine(error)
-                    Spacer(Modifier.height(24.dp))
-                    PillButton(stringResource(R.string.buy), palette.accent, enabled = !busy && !activation.busy, onClick = actions.onBuy, modifier = Modifier)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun AccountScreen(account: AccountState, busy: Boolean, error: Int?, actions: AccountActions) {
+fun AccountScreen(account: AccountState, activation: Activation, ready: Boolean, busy: Boolean, error: Int?, actions: AccountActions) {
     val palette = LocalPalette.current
     var deleting by remember { mutableStateOf(false) }
     var signingOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.account), onBack = actions.onBack)
+        TopBar(stringResource(R.string.account_payment), onBack = actions.onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
             HubCard {
@@ -143,6 +68,8 @@ fun AccountScreen(account: AccountState, busy: Boolean, error: Int?, actions: Ac
                     )
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            PaymentCard(activation, ready, busy, actions.onBuy)
             Spacer(Modifier.height(16.dp))
             HubCard {
                 LinkRow(UiR.drawable.ic_key, stringResource(R.string.change_password), palette.muted, actions.onChangePassword, enabled = !busy)
@@ -173,6 +100,40 @@ fun AccountScreen(account: AccountState, busy: Boolean, error: Int?, actions: Ac
             },
             onCancel = { deleting = false },
         )
+    }
+}
+
+@Composable
+private fun PaymentCard(activation: Activation, ready: Boolean, busy: Boolean, onBuy: () -> Unit) {
+    val palette = LocalPalette.current
+    val paid = activation.paid
+    HubCard {
+        Row(Modifier.padding(horizontal = 20.dp).height(68.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(if (paid) UiR.drawable.ic_check else UiR.drawable.ic_lock),
+                contentDescription = null,
+                tint = if (paid) palette.locked else palette.muted,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(stringResource(R.string.activation), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(if (paid) R.string.active else R.string.price), fontSize = 13.sp, color = palette.muted)
+            }
+        }
+        if (!paid) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+                Text(
+                    if (ready) "" else stringResource(R.string.add_blocked),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = palette.unlocked,
+                    modifier = Modifier.height(18.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                PillButton(stringResource(R.string.buy), palette.accent, enabled = ready && !busy && !activation.busy, onClick = onBuy, modifier = Modifier)
+            }
+        }
     }
 }
 

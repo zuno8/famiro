@@ -268,8 +268,6 @@ fun HubHome(
             DoorStrip(door)
             Spacer(Modifier.height(16.dp))
             DevicesCard(deviceCount, checks.ready, devices, onToggle = onDevices)
-            Spacer(Modifier.height(16.dp))
-            ActivationCard(paid, checks.ready, onActivation)
             SectionTitle(stringResource(R.string.status))
             HubCard {
                 StatusRow(R.string.myentrance, stringResource(R.string.myentrance_hint), checks.myEntrance, null)
@@ -280,7 +278,20 @@ fun HubHome(
                 RowDivider()
                 StatusRow(R.string.screen_lock, stringResource(R.string.screen_lock_hint), checks.screenLock, onScreenLock)
                 RowDivider()
-                StatusRow(R.string.relay, stringResource(R.string.relay_hint), checks.relay, null)
+                StatusRow(
+                    R.string.relay,
+                    stringResource(if (checks.accessibility) R.string.relay_hint else R.string.relay_needs_accessibility),
+                    checks.relay,
+                    null,
+                )
+                RowDivider()
+                StatusRow(
+                    R.string.activation,
+                    stringResource(if (paid) R.string.active else R.string.paid_hint),
+                    paid,
+                    onActivation,
+                    optional = true,
+                )
 
             }
             Spacer(Modifier.height(16.dp))
@@ -289,7 +300,7 @@ fun HubHome(
                     LinkRow(UiR.drawable.ic_refresh, stringResource(R.string.update_to, update), palette.accent, onUpdate)
                     RowDivider()
                 }
-                LinkRow(UiR.drawable.ic_person, stringResource(R.string.account), palette.muted, onAccount, detail = email)
+                LinkRow(UiR.drawable.ic_person, stringResource(R.string.account_payment), palette.muted, onAccount, detail = email)
             }
             Spacer(Modifier.height(32.dp))
         }
@@ -337,7 +348,7 @@ internal fun RowDivider() {
 }
 
 @Composable
-private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)?) {
+private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)?, optional: Boolean = false) {
     val palette = LocalPalette.current
     val actionable = !ok && onFix != null
     Row(
@@ -349,9 +360,19 @@ private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painter = painterResource(if (ok) UiR.drawable.ic_check else UiR.drawable.ic_alert),
+            painter = painterResource(
+                when {
+                    ok -> UiR.drawable.ic_check
+                    optional -> UiR.drawable.ic_lock
+                    else -> UiR.drawable.ic_alert
+                },
+            ),
             contentDescription = null,
-            tint = if (ok) palette.locked else palette.unlocked,
+            tint = when {
+                ok -> palette.locked
+                optional -> palette.muted
+                else -> palette.unlocked
+            },
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(14.dp))
