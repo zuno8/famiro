@@ -3,25 +3,29 @@ package famiro.hub
 import android.graphics.Bitmap
 import android.text.format.DateFormat
 import android.text.format.DateUtils
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,11 +38,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,8 +56,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -85,70 +93,95 @@ fun HubFrame(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-private enum class Entry { CREATE, SIGN_IN }
+private enum class Entry(val label: Int) { CREATE(R.string.create_account), SIGN_IN(R.string.sign_in) }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onSignIn: (String, String) -> Unit, onForgot: (String) -> Unit, onLeave: () -> Unit) {
-    var entry by rememberSaveable { mutableStateOf<Entry?>(null) }
-    val current = entry
-    if (current == null) {
-        Welcome(onCreate = { entry = Entry.CREATE }, onSignIn = { entry = Entry.SIGN_IN })
-        return
-    }
-    val leave = { entry = null; onLeave() }
-    BackHandler(onBack = leave)
-    EntryForm(current, busy, error, onBack = leave, onSubmit = if (current == Entry.CREATE) onCreate else onSignIn, onForgot = onForgot)
-}
-
-@Composable
-private fun Welcome(onCreate: () -> Unit, onSignIn: () -> Unit) {
+fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onSignIn: (String, String) -> Unit, onForgot: (String) -> Unit, onSwitch: () -> Unit) {
     val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopBar(stringResource(R.string.app_name))
-        Spacer(Modifier.weight(1f))
-        IconBadge(UiR.drawable.ic_lock, palette.accent, 96.dp)
-        Spacer(Modifier.weight(1f))
-        PillButton(stringResource(R.string.create_account), palette.accent, enabled = true, onClick = onCreate)
-        TextButton(onClick = onSignIn, modifier = Modifier.padding(vertical = 8.dp)) {
-            Text(stringResource(R.string.sign_in))
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun EntryForm(entry: Entry, busy: Boolean, error: Int?, onBack: () -> Unit, onSubmit: (String, String) -> Unit, onForgot: (String) -> Unit) {
-    val palette = LocalPalette.current
+    var entry by rememberSaveable { mutableStateOf(Entry.CREATE) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    val title = stringResource(if (entry == Entry.CREATE) R.string.create_account else R.string.sign_in)
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopBar(title, onBack = onBack)
-        Spacer(Modifier.height(32.dp))
-        EmailField(email) { email = it }
-        Spacer(Modifier.height(8.dp))
-        PasswordField(password, R.string.password) { password = it }
-        ErrorLine(error)
-        if (entry == Entry.SIGN_IN) {
-            TextButton(onClick = { onForgot(email) }, enabled = email.isNotBlank() && !busy) {
+    val ready = email.isNotBlank() && password.isNotEmpty() && !busy
+    val submit = { if (entry == Entry.CREATE) onCreate(email, password) else onSignIn(email, password) }
+    val scroll = rememberScrollState()
+    val typing = WindowInsets.isImeVisible
+    LaunchedEffect(typing) {
+        if (typing) snapshotFlow { scroll.maxValue }.collect { scroll.animateScrollTo(it) }
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .verticalScroll(scroll)
+                .padding(horizontal = 32.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IconBadge(UiR.drawable.ic_lock, palette.accent, 72.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.app_name), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Spacer(Modifier.height(32.dp))
+            EntrySwitch(entry, enabled = !busy) { entry = it; onSwitch() }
+            Spacer(Modifier.height(20.dp))
+            EmailField(email, Modifier.fillMaxWidth()) { email = it }
+            Spacer(Modifier.height(12.dp))
+            PasswordField(password, R.string.password, Modifier.fillMaxWidth(), onDone = { if (ready) submit() }) { password = it }
+            ErrorLine(error)
+            Spacer(Modifier.height(16.dp))
+            PillButton(stringResource(entry.label), palette.accent, enabled = ready, onClick = submit, modifier = Modifier)
+            TextButton(
+                onClick = { onForgot(email) },
+                enabled = entry == Entry.SIGN_IN && email.isNotBlank() && !busy,
+                modifier = Modifier.padding(top = 8.dp).alpha(if (entry == Entry.SIGN_IN) 1f else 0f),
+            ) {
                 Text(stringResource(R.string.forgot), color = palette.muted)
             }
         }
-        Spacer(Modifier.weight(1f))
-        PillButton(title, palette.accent, enabled = email.isNotBlank() && password.isNotEmpty() && !busy, onClick = { onSubmit(email, password) })
-        Spacer(Modifier.height(32.dp))
     }
 }
 
 @Composable
-private fun EmailField(value: String, onChange: (String) -> Unit) {
+private fun EntrySwitch(selected: Entry, enabled: Boolean, onSelect: (Entry) -> Unit) {
+    val palette = LocalPalette.current
+    val track = RoundedCornerShape(24.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f), track)
+            .padding(4.dp),
+    ) {
+        Entry.entries.forEach { entry ->
+            val on = entry == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (on) MaterialTheme.colorScheme.surface else Color.Transparent)
+                    .selectable(selected = on, enabled = enabled, role = Role.Tab) { onSelect(entry) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(entry.label),
+                    fontSize = 15.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (on) MaterialTheme.colorScheme.onSurface else palette.muted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmailField(value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(R.string.email)) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         shape = RoundedCornerShape(14.dp),
+        modifier = modifier,
     )
 }
 
@@ -569,7 +602,7 @@ private fun NameField(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PasswordField(value: String, label: Int, onChange: (String) -> Unit) {
+private fun PasswordField(value: String, label: Int, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null, onChange: (String) -> Unit) {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
@@ -577,7 +610,9 @@ private fun PasswordField(value: String, label: Int, onChange: (String) -> Unit)
         label = { Text(stringResource(label)) },
         singleLine = true,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (onDone == null) ImeAction.Default else ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = onDone?.let { { it() } }),
+        modifier = modifier,
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(
