@@ -73,7 +73,6 @@ request as JSON) and `expireAt` (at most 10 minutes ahead; a Firestore TTL delet
 | `<homeId>_c_<clientId>` | client | hub |
 | `<homeId>_r_<clientId>` | hub | client |
 | `<codeId>_o` | hub (pairing offer for a typed code) | client |
-| `<homeId>_q_<clientId>` | hub (admin reset request) | that client |
 
 The reader deletes a message as soon as it has read it. Rules allow get, set and delete by id
 to any signed-in (anonymous) user and deny listing, so a mailbox is reachable only by someone
@@ -88,7 +87,7 @@ starts it at the current time in milliseconds after a reinstall, so it never goe
 
 ## Pairing
 
-1. On the hub, after the admin password, the hub creates a one-time `secret` (16 random bytes,
+1. On the hub, after the account password, the hub creates a one-time `secret` (16 random bytes,
    valid 5 minutes) and shows a QR:
    `famiro://pair?h=<homeId>&k=<hub public key>&s=<secret>`
 2. The client scans it, makes its keypair and writes a pairing request to `<homeId>_p`:
@@ -122,14 +121,11 @@ sealed with ChaCha20-Poly1305 under SHA-256(`"famiro/1 code-key|" + code`). The 
 code, reads and opens the offer, then pairs exactly as with the QR. The offer is withdrawn when
 pairing closes and lives at most 5 minutes, too short to brute-force the code.
 
-## Admin password recovery
+## Hub access
 
-The admin password is hashed on the hub only. If it is forgotten, the hub owner picks a paired
-device; the hub writes an `h2c` envelope with `{ "ref", "code" (4 digits), "ts" }` to
-`<homeId>_q_<clientId>`. The client shows the code and, if the user approves, sends a command
-`{ "op": "approve_reset" | "decline_reset", "ref" }`. Only that device, with that `ref`, within
-5 minutes, can answer. Approval clears the password; pairings stay. With no paired devices the
-hub allows setting a new password directly.
+The hub's settings (paired devices, purchase) are guarded by the hub owner's account
+(Firebase Authentication, email and password), checked online each time and trusted for 5
+minutes. A forgotten password is reset by email. There is no other admin secret on the hub.
 
 ## License
 
@@ -163,7 +159,6 @@ The server stores nothing: Stripe holds the purchase and the home hash that hold
 | `not_confirmed` | the door did not reach the target state after one tap; the hub never taps again |
 | `busy` | another command is running |
 | `revoked` | the device was removed on the hub |
-| `no_request` | no matching reset request (wrong device, expired or answered) |
 | `bad_license` | the license is missing, malformed, for another home or not signed by our key |
 | `not_paid` | lock or unlock on a hub without a license; the door was not touched |
 | `no_invite` | the hub could not open an invite |

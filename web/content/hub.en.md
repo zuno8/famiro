@@ -14,7 +14,7 @@ Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare An
 
 1. On the spare phone, tap Download above, then open the file.
 2. Allow installing from your browser when Android asks.
-3. Open Famiro Hub and set an admin password.
+3. Open Famiro Hub and create an account.
 4. Fix every item under Status until all are ✓.
    On Android 13 or later, Accessibility needs one extra step first: App info → ⋮ → Allow restricted settings.
 5. Open Remote devices, tap Add, and scan the QR with Famiro.

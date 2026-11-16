@@ -6,7 +6,7 @@ This policy explains what the famiro app, the Famiro Hub app and the famiro rela
 
 ## 1. Short version
 
-famiro is designed so that we cannot unlock your door. Commands are end-to-end encrypted between your phones and your hub, and we cannot read them. Famiro on your phone does not ask for your name, email address, location or LIXIL login credentials. Only a hub owner who buys lock and unlock creates an account with an email address.
+famiro is designed so that we cannot unlock your door. Commands are end-to-end encrypted between your phones and your hub, and we cannot read them. Famiro on your phone does not ask for your name, email address, location or LIXIL login credentials. Only the hub owner creates an account, with an email address.
 
 ## 2. What stays on your devices
 
@@ -14,7 +14,6 @@ The following information is stored locally on your phones or hub and is not sen
 
 - The encryption keys of your hub and each paired phone.
 - The list of paired phones and the names you give them.
-- The hub admin password, stored only as a hash, not as plaintext.
 - Your LIXIL login credentials, which remain within MyEntrance.
 
 Uninstalling an app removes its locally stored app data, subject to Android's backup and restore behavior.
@@ -28,7 +27,7 @@ Uninstalling an app removes its locally stored app data, subject to Android's ba
 
 ## 4. Account and payment
 
-- **Account.** To buy lock and unlock, the hub owner creates an account in Famiro Hub with an email address and a password, through Firebase Authentication.
+- **Account.** The hub owner creates an account in Famiro Hub with an email address and a password, through Firebase Authentication.
 - **Payment.** Payments are processed by Stripe. We receive the purchase record (email address, amount, date and the household identifier of the hub that uses it). We never receive your card details.
 - **License check.** Famiro Hub asks our license server once a day whether its purchase is still active. The server checks the purchase with Stripe and keeps no copy.
 - **Updates.** Famiro Hub asks GitHub once a day for the latest version. GitHub receives the hub's IP address.

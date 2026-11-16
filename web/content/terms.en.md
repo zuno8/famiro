@@ -17,7 +17,7 @@ famiro is not made, endorsed or supported by LIXIL. LIXIL, FamiLock and MyEntran
 - Use famiro only with a lock you own or are authorized to control.
 - A paired phone may be able to unlock your door without further authorization. Pair only devices you trust, and remove access promptly when a device is lost or no longer trusted.
 - The hub phone has no screen lock, so anyone who gains physical access to it may be able to use MyEntrance directly. Keep it secure and out of reach.
-- Keep your hub admin password secret and do not share it with anyone you do not trust.
+- Keep your account password secret and do not share it with anyone you do not trust. Anyone who has it and can reach the hub phone can pair a new phone.
 
 ## 3. famiro can fail
 
@@ -31,7 +31,7 @@ Do not rely on famiro to determine whether your door is locked or unlocked, or a
 
 - Checking the lock status is free. Lock and unlock require a one-time purchase of ¥3,000 (tax included) for your account, made in Famiro Hub and paid through Stripe.
 - One purchase activates lock and unlock on one hub at a time. You can move it to another hub, at most once every 30 days. Every phone paired with an activated hub can lock and unlock.
-- Keep your account password secret. Your account only proves the purchase; it cannot be used to open your door.
+- Your account cannot open your door from afar: a new phone can only be paired at the hub or invited by a phone that is already paired.
 - Refunds are given only when famiro does not work in your setup, for example when Famiro Hub cannot operate MyEntrance on your hub phone. Refunds are not given for a change of mind. Contact us to request one.
 
 ## 5. Acceptable use
