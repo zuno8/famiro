@@ -73,5 +73,4 @@
     <string name="activation_failed">Could not reach the license server. Try again.</string>
     <string name="move_limit">This purchase moved to another hub recently. Try again later or contact support.</string>
     <string name="reset_sent">Password reset email sent</string>
-    <string name="first_run_note">Your account protects this hub. Checking the status is free; lock and unlock need a one-time purchase of ¥3,000.</string>
 </resources>

@@ -88,6 +88,7 @@ fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onS
     val palette = LocalPalette.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
     val ready = email.isNotBlank() && password.isNotEmpty() && !busy
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopBar(stringResource(R.string.app_name))
@@ -98,22 +99,18 @@ fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onS
         Spacer(Modifier.height(8.dp))
         PasswordField(password, R.string.password) { password = it }
         ErrorLine(error)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            stringResource(R.string.first_run_note),
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            textAlign = TextAlign.Center,
-            color = palette.muted,
-            modifier = Modifier.padding(horizontal = 40.dp),
-        )
-        TextButton(onClick = { onForgot(email) }, enabled = email.isNotBlank() && !busy) {
+        TextButton(onClick = { onForgot(email) }, enabled = !creating && email.isNotBlank() && !busy) {
             Text(stringResource(R.string.forgot), color = palette.muted)
         }
         Spacer(Modifier.weight(1f))
-        PillButton(stringResource(R.string.sign_in), palette.accent, enabled = ready, onClick = { onSignIn(email, password) })
-        TextButton(onClick = { onCreate(email, password) }, enabled = ready, modifier = Modifier.padding(vertical = 8.dp)) {
-            Text(stringResource(R.string.create_account))
+        PillButton(
+            stringResource(if (creating) R.string.create_account else R.string.sign_in),
+            palette.accent,
+            enabled = ready,
+            onClick = { if (creating) onCreate(email, password) else onSignIn(email, password) },
+        )
+        TextButton(onClick = { creating = !creating }, enabled = !busy, modifier = Modifier.padding(vertical = 8.dp)) {
+            Text(stringResource(if (creating) R.string.sign_in else R.string.create_account))
         }
         Spacer(Modifier.height(16.dp))
     }

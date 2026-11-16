@@ -69,5 +69,4 @@
     <string name="activation_failed">ライセンスサーバーに接続できませんでした。もう一度お試しください。</string>
     <string name="move_limit">この購入は最近別のハブに移動しました。しばらくしてからお試しいただくか、サポートにご連絡ください。</string>
     <string name="reset_sent">パスワード再設定のメールを送りました</string>
-    <string name="first_run_note">アカウントでこのハブを守ります。状態の確認は無料、施錠・解錠には一度だけ ¥3,000 の購入が必要です。</string>
 </resources>
