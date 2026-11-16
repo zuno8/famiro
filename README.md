@@ -56,7 +56,7 @@ License server (`worker/`, secrets in `worker/.dev.vars`, see `.dev.vars.example
 ```sh
 bun install
 bun run test && bun run lint && bun run type-check
-bun run dev                     # http://localhost:8787 (the emulator reaches it at 10.0.2.2)
+bun run dev                     # http://localhost:8787 (phones reach it after adb reverse tcp:8787 tcp:8787)
 ```
 
 `docs/vectors.json` is written by the Kotlin core tests (`VectorsTest`) and read by the web tests,
