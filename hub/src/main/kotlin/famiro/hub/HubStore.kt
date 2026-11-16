@@ -6,17 +6,14 @@ import famiro.core.B64
 import famiro.core.Crypto
 import famiro.core.KeyPair
 import famiro.core.LicenseStore
-import famiro.core.LockoutStore
 import famiro.core.PairedClient
 import famiro.core.Pairing
 import famiro.core.Platform
 import famiro.core.SeqStore
 import org.json.JSONArray
 import org.json.JSONObject
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 
-class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseStore {
+class HubStore(context: Context) : SeqStore, Allowlist, LicenseStore {
     private val prefs = context.getSharedPreferences("famiro", Context.MODE_PRIVATE)
 
     val keyPair: KeyPair by lazy {
@@ -70,18 +67,6 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
         prefs.edit().putLong(seqKey(clientId), seq).commit()
     }
 
-    override var failures: Int
-        get() = prefs.getInt(KEY_FAILURES, 0)
-        set(value) {
-            prefs.edit().putInt(KEY_FAILURES, value).commit()
-        }
-
-    override var lastFailure: Long
-        get() = prefs.getLong(KEY_LAST_FAILURE, 0)
-        set(value) {
-            prefs.edit().putLong(KEY_LAST_FAILURE, value).commit()
-        }
-
     override var license: String?
         get() = prefs.getString(KEY_LICENSE, null)
         set(value) {
@@ -93,23 +78,6 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
         set(value) {
             prefs.edit().putString(KEY_CHECKOUT, value).commit()
         }
-
-    fun clearAdminPassword() {
-        prefs.edit().remove(KEY_ADMIN).remove(KEY_FAILURES).remove(KEY_LAST_FAILURE).commit()
-    }
-
-    fun hasAdminPassword(): Boolean = prefs.contains(KEY_ADMIN)
-
-    fun setAdminPassword(password: String) {
-        val salt = Crypto.randomBytes(16)
-        prefs.edit().putString(KEY_ADMIN, "${B64.encode(salt)}.${B64.encode(hash(password, salt))}").apply()
-    }
-
-    fun checkAdminPassword(password: String): Boolean {
-        if (password.isEmpty()) return false
-        val (salt, expected) = prefs.getString(KEY_ADMIN, null)?.split(".")?.takeIf { it.size == 2 } ?: return false
-        return Crypto.constantTimeEquals(hash(password, B64.decode(salt)), B64.decode(expected))
-    }
 
     @Synchronized
     private fun load(key: String): List<PairedClient> {
@@ -144,11 +112,6 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
         prefs.edit().putString(key, array.toString()).commit()
     }
 
-    private fun hash(password: String, salt: ByteArray): ByteArray {
-        val spec = PBEKeySpec(password.toCharArray(), salt, PBKDF2_ROUNDS, 256)
-        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-    }
-
     private fun seqKey(clientId: String) = "seq.$clientId"
 
     private fun usedKey(clientId: String) = "used.$clientId"
@@ -159,11 +122,7 @@ class HubStore(context: Context) : SeqStore, Allowlist, LockoutStore, LicenseSto
         private const val KEY_CLIENTS = "clients"
         private const val KEY_REVOKED = "revoked"
         private const val REVOKED_MAX = 20
-        private const val KEY_ADMIN = "admin"
         private const val KEY_LICENSE = "license"
         private const val KEY_CHECKOUT = "checkout.session"
-        private const val KEY_FAILURES = "admin.failures"
-        private const val KEY_LAST_FAILURE = "admin.lastFailure"
-        private const val PBKDF2_ROUNDS = 120_000
     }
 }

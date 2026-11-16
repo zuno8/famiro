@@ -17,7 +17,7 @@ enum class AccountError { WRONG_PASSWORD, EMAIL_IN_USE, WEAK_PASSWORD, INVALID_E
 
 class AccountException(val error: AccountError) : Exception(error.name)
 
-class Account(context: Context) {
+class Account private constructor(context: Context) {
     private val auth = FirebaseAuth.getInstance(Firebase.app(context))
 
     private val _state = MutableStateFlow(stateOf(auth.currentUser))
@@ -45,6 +45,19 @@ class Account(context: Context) {
 
     suspend fun resetPassword(email: String) = guard { auth.sendPasswordResetEmail(email.trim()).await() }
 
+    suspend fun verify(password: String) = guard { reauthenticate(password) }
+
+    suspend fun changePassword(current: String, fresh: String) = guard {
+        reauthenticate(current)
+        auth.currentUser?.updatePassword(fresh)?.await()
+    }
+
+    private suspend fun reauthenticate(password: String) {
+        val user = auth.currentUser ?: throw AccountException(AccountError.OTHER)
+        val email = user.email ?: throw AccountException(AccountError.OTHER)
+        user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+    }
+
     suspend fun resendVerification() = guard { auth.currentUser?.sendEmailVerification()?.await() }
 
     suspend fun reload() = guard {
@@ -59,10 +72,8 @@ class Account(context: Context) {
     }
 
     suspend fun delete(password: String) = guard {
-        val user = auth.currentUser ?: return@guard
-        val email = user.email ?: return@guard
-        user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
-        user.delete().await()
+        reauthenticate(password)
+        auth.currentUser?.delete()?.await()
         auth.signInAnonymously().await()
         publish()
     }
@@ -84,6 +95,13 @@ class Account(context: Context) {
         throw AccountException(AccountError.TOO_MANY)
     } catch (e: FirebaseAuthException) {
         throw AccountException(errorOf(e.errorCode))
+    }
+
+    companion object {
+        @Volatile private var instance: Account? = null
+
+        fun of(context: Context): Account =
+            instance ?: synchronized(this) { instance ?: Account(context.applicationContext).also { instance = it } }
     }
 
     private fun errorOf(code: String): AccountError = when (code) {

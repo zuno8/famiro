@@ -8,8 +8,6 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
-import android.os.SystemClock
-import android.util.Log
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -17,7 +15,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,27 +22,21 @@ import androidx.compose.runtime.setValue
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
-import famiro.core.Lockout
 import famiro.core.PairedClient
 import famiro.ui.FamiroTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.security.GeneralSecurityException
 
 class MainActivity : ComponentActivity() {
     private enum class Gate { NONE, LIST, ADD, CHANGE, ACCOUNT }
 
-    private data class Env(val hasPassword: Boolean, val myEntrance: Boolean, val battery: Boolean, val noScreenLock: Boolean, val deviceCount: Int)
+    private data class Env(val myEntrance: Boolean, val battery: Boolean, val noScreenLock: Boolean, val deviceCount: Int)
 
     private var env by mutableStateOf<Env?>(null)
     private var working by mutableStateOf(false)
-    private var lockedSeconds by mutableStateOf(0)
-    private var recovering by mutableStateOf(false)
-    private val lockout by lazy { Lockout(store, SystemClock::elapsedRealtime) }
     private var unlocked by mutableStateOf(false)
     private var qr by mutableStateOf<Bitmap?>(null)
     private var code by mutableStateOf("")
@@ -57,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private var accountOpen by mutableStateOf(false)
     private var accountError by mutableStateOf<Int?>(null)
     private val store by lazy { HubStore(applicationContext) }
+    private val account by lazy { Account.of(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,10 +60,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshEnv()
         val runtime = MyEntranceService.current?.runtime ?: return
-        lifecycleScope.launch {
-            if (runtime.activator.pendingCheckout) runtime.activator.sync(move = false)
-            if (accountOpen) accountAction { runtime.account.reload() }
-        }
+        if (runtime.activator.pendingCheckout) lifecycleScope.launch { runtime.activator.sync(move = false) }
     }
 
     override fun onStop() {
@@ -86,34 +75,31 @@ class MainActivity : ComponentActivity() {
         val online by (runtime?.online ?: OFFLINE).collectAsState()
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
         val door by MyEntranceService.lastDoor.collectAsState()
-        val recovery by (runtime?.recovery ?: NO_RECOVERY).collectAsState()
-        val account by (runtime?.account?.state ?: NO_ACCOUNT).collectAsState()
+        val signedIn by account.state.collectAsState()
         val activation by (runtime?.activator?.state ?: NO_ACTIVATION).collectAsState()
         val update by (runtime?.updates?.available ?: NO_UPDATE).collectAsState()
         val env = env ?: return
 
-        if (recovery == Recovery.Approved) {
-            LaunchedEffect(recovery) {
-                runtime?.endRecovery()
-                recovering = false
-                refreshEnv()
-            }
-        }
-
-        if (!env.hasPassword) {
-            FirstRun(passwordError, working, ::setPassword)
-            return
-        }
-
-        if (recovering) {
-            BackHandler(onBack = ::endRecovery)
-            RecoverScreen(devices, recovery, onPick = { runtime?.startRecovery(it) }, onCancel = ::endRecovery)
+        if (signedIn.email == null) {
+            FirstRun(
+                busy = working,
+                error = accountError,
+                onCreate = { email, password -> accountAction { account.create(email, password) } },
+                onSignIn = { email, password ->
+                    accountAction {
+                        account.signIn(email, password)
+                        AdminSession.confirm()
+                        runtime?.activator?.sync(move = true)
+                    }
+                },
+                onForgot = { email -> accountAction { account.resetPassword(email).also { accountError = R.string.reset_sent } } },
+            )
             return
         }
 
         if (accountOpen && runtime != null) {
             BackHandler { accountOpen = false }
-            AccountScreen(account, activation, working, accountError ?: activationError(activation.error), accountActions(runtime))
+            AccountScreen(signedIn, activation, working, accountError ?: activationError(activation.error), accountActions(runtime))
             return
         }
 
@@ -146,20 +132,9 @@ class MainActivity : ComponentActivity() {
         )
 
         if (gate != Gate.NONE) {
-            LaunchedEffect(gate) {
-                while (true) {
-                    lockedSeconds = ((lockout.remainingMs() + 999) / 1000).toInt()
-                    delay(500)
-                }
-            }
             PasswordDialog(
-                mode = when {
-                    gate != Gate.CHANGE -> PasswordMode.ENTER
-                    AdminSession.trusted() -> PasswordMode.CHANGE_TRUSTED
-                    else -> PasswordMode.CHANGE
-                },
+                mode = if (gate == Gate.CHANGE) PasswordMode.CHANGE else PasswordMode.ENTER,
                 error = passwordError,
-                lockedSeconds = lockedSeconds,
                 busy = working,
                 onSubmit = ::submitGate,
                 onForgot = ::forgot,
@@ -210,8 +185,8 @@ class MainActivity : ComponentActivity() {
 
     private fun enter(target: Gate) {
         if (target == Gate.ACCOUNT) {
-            accountError = null
             accountOpen = true
+            accountAction { account.reload() }
             return
         }
         unlocked = true
@@ -224,86 +199,37 @@ class MainActivity : ComponentActivity() {
         passwordError = null
     }
 
-    private fun setPassword(first: String, second: String) {
-        if (first.length < MIN_PASSWORD || first != second) {
+    private fun submitGate(current: String, fresh: String, repeat: String) {
+        val target = gate
+        if (target == Gate.CHANGE && (fresh.length < MIN_PASSWORD || fresh != repeat)) {
             passwordError = R.string.password_mismatch
             return
         }
         work {
-            withContext(Dispatchers.Default) { store.setAdminPassword(first) }
-            AdminSession.confirm()
-            passwordError = null
-            refreshEnv()
-        }
-    }
-
-    private fun submitGate(current: String, fresh: String, repeat: String) {
-        val target = gate
-        val trustedChange = target == Gate.CHANGE && AdminSession.trusted()
-        if (!trustedChange && lockout.remainingMs() > 0) return
-        work {
-            val ok = trustedChange || withContext(Dispatchers.Default) { store.checkAdminPassword(current) }
-            if (!ok) {
-                lockout.fail()
-                passwordError = R.string.wrong_password
-                return@work
-            }
-            lockout.succeed()
-            if (target == Gate.CHANGE) {
-                if (fresh.length < MIN_PASSWORD || fresh != repeat) {
-                    passwordError = R.string.password_mismatch
-                    return@work
-                }
-                withContext(Dispatchers.Default) { store.setAdminPassword(fresh) }
-                AdminSession.confirm()
-                closeGate()
-                return@work
-            }
+            if (target == Gate.CHANGE) account.changePassword(current, fresh) else account.verify(current)
             AdminSession.confirm()
             closeGate()
-            enter(target)
+            if (target != Gate.CHANGE) enter(target)
         }
     }
 
     private fun forgot() {
-        closeGate()
-        val paired = store.clients()
-        if (paired.isEmpty()) {
-            store.clearAdminPassword()
-            refreshEnv()
-            return
+        val email = account.state.value.email ?: return
+        work {
+            account.resetPassword(email)
+            passwordError = R.string.reset_sent
         }
-        devices = paired
-        recovering = true
-    }
-
-    private fun endRecovery() {
-        MyEntranceService.current?.runtime?.endRecovery()
-        recovering = false
     }
 
     private fun accountActions(runtime: HubRuntime) = AccountActions(
-        onCreate = { email, password -> accountAction { runtime.account.create(email, password) } },
-        onSignIn = { email, password ->
-            accountAction {
-                runtime.account.signIn(email, password)
-                runtime.activator.sync(move = true)
-            }
-        },
-        onForgot = { email ->
-            accountAction {
-                runtime.account.resetPassword(email)
-                accountError = R.string.reset_sent
-            }
-        },
-        onResend = { accountAction { runtime.account.resendVerification() } },
+        onResend = { accountAction { account.resendVerification() } },
         onBuy = {
             accountAction {
                 runtime.activator.checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
             }
         },
-        onSignOut = { accountAction { runtime.account.signOut() } },
-        onDelete = { password -> accountAction { runtime.account.delete(password) } },
+        onSignOut = { accountAction { account.signOut().also { lock() } } },
+        onDelete = { password -> accountAction { account.delete(password).also { lock() } } },
         onBack = { accountOpen = false },
     )
 
@@ -341,12 +267,12 @@ class MainActivity : ComponentActivity() {
     private fun work(block: suspend () -> Unit) {
         if (working) return
         working = true
+        passwordError = null
         lifecycleScope.launch {
             try {
                 block()
-            } catch (e: GeneralSecurityException) {
-                Log.e(TAG, "password check failed", e)
-                passwordError = R.string.wrong_password
+            } catch (e: AccountException) {
+                passwordError = accountErrorText(e.error)
             } finally {
                 working = false
             }
@@ -388,7 +314,6 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshEnv() {
         env = Env(
-            hasPassword = store.hasAdminPassword(),
             myEntrance = MyEntranceScreen.installed(this),
             battery = unrestricted(),
             noScreenLock = !(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardSecure,
@@ -416,14 +341,11 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val TAG = "famiro"
         private const val MIN_PASSWORD = 6
         private const val QR_PIXELS = 720
         private const val QR_MARGIN = 2
         private val OFFLINE = MutableStateFlow(false)
         private val NO_PAIRING = MutableStateFlow<PendingPairing?>(null)
-        private val NO_RECOVERY = MutableStateFlow<Recovery>(Recovery.Idle)
-        private val NO_ACCOUNT = MutableStateFlow(AccountState(null, false))
         private val NO_ACTIVATION = MutableStateFlow(Activation(paid = false))
         private val NO_UPDATE = MutableStateFlow<Release?>(null)
     }

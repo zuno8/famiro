@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,9 +39,6 @@ import famiro.ui.TopBar
 import famiro.ui.R as UiR
 
 class AccountActions(
-    val onCreate: (String, String) -> Unit,
-    val onSignIn: (String, String) -> Unit,
-    val onForgot: (String) -> Unit,
     val onResend: () -> Unit,
     val onBuy: () -> Unit,
     val onSignOut: () -> Unit,
@@ -79,38 +75,30 @@ fun AccountScreen(account: AccountState, activation: Activation, busy: Boolean, 
         TopBar(stringResource(R.string.activation), onBack = actions.onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 32.dp)) {
             Spacer(Modifier.height(8.dp))
-            val email = account.email
-            when {
-                email == null -> SignInForm(busy, actions)
-                else -> {
-                    Text(email, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        stringResource(
-                            when {
-                                activation.paid -> R.string.active
-                                !account.verified -> R.string.verify_email
-                                else -> R.string.price
-                            },
-                        ),
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp,
-                        color = if (activation.paid) palette.locked else palette.muted,
-                    )
-                }
-            }
+            Text(account.email.orEmpty(), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(
+                    when {
+                        activation.paid -> R.string.active
+                        !account.verified -> R.string.verify_email
+                        else -> R.string.price
+                    },
+                ),
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                color = if (activation.paid) palette.locked else palette.muted,
+            )
             Spacer(Modifier.height(8.dp))
             Text(error?.let { stringResource(it) } ?: "", color = palette.danger, fontSize = 13.sp, modifier = Modifier.height(18.dp))
-            if (email != null) {
-                Spacer(Modifier.height(16.dp))
-                if (!account.verified) {
-                    TextButton(onClick = actions.onResend, enabled = !busy) { Text(stringResource(R.string.resend)) }
-                }
-                TextButton(onClick = actions.onSignOut, enabled = !busy) { Text(stringResource(R.string.sign_out)) }
-                TextButton(onClick = { deleting = true }, enabled = !busy) { Text(stringResource(R.string.delete_account), color = palette.danger) }
+            Spacer(Modifier.height(16.dp))
+            if (!account.verified) {
+                TextButton(onClick = actions.onResend, enabled = !busy) { Text(stringResource(R.string.resend)) }
             }
+            TextButton(onClick = actions.onSignOut, enabled = !busy) { Text(stringResource(R.string.sign_out)) }
+            TextButton(onClick = { deleting = true }, enabled = !busy) { Text(stringResource(R.string.delete_account), color = palette.danger) }
         }
-        if (account.email != null && account.verified && !activation.paid) {
+        if (account.verified && !activation.paid) {
             PillButton(stringResource(R.string.buy), palette.accent, enabled = !busy && !activation.busy, onClick = actions.onBuy)
             Spacer(Modifier.height(32.dp))
         }
@@ -123,42 +111,6 @@ fun AccountScreen(account: AccountState, activation: Activation, busy: Boolean, 
             },
             onCancel = { deleting = false },
         )
-    }
-}
-
-@Composable
-private fun SignInForm(busy: Boolean, actions: AccountActions) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    Text(stringResource(R.string.sign_in_note), fontSize = 15.sp, lineHeight = 21.sp, color = LocalPalette.current.muted)
-    Spacer(Modifier.height(16.dp))
-    OutlinedTextField(
-        value = email,
-        onValueChange = { email = it },
-        label = { Text(stringResource(R.string.email)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = password,
-        onValueChange = { password = it },
-        label = { Text(stringResource(R.string.account_password)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(12.dp))
-    val ready = email.isNotBlank() && password.isNotEmpty() && !busy
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { actions.onForgot(email) }, enabled = email.isNotBlank() && !busy) { Text(stringResource(R.string.forgot)) }
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = { actions.onCreate(email, password) }, enabled = ready) { Text(stringResource(R.string.create_account)) }
-        TextButton(onClick = { actions.onSignIn(email, password) }, enabled = ready) { Text(stringResource(R.string.sign_in)) }
     }
 }
 
@@ -178,7 +130,7 @@ private fun DeleteDialog(onDelete: (String) -> Unit, onCancel: () -> Unit) {
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text(stringResource(R.string.account_password)) },
+            label = { Text(stringResource(R.string.password)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

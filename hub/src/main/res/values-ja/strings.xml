@@ -19,9 +19,9 @@
     <string name="save">保存</string>
     <string name="continue_">次へ</string>
     <string name="name">名前</string>
-    <string name="password">管理パスワード</string>
+    <string name="password">アカウントのパスワード</string>
     <string name="current_password">現在のパスワード</string>
-    <string name="new_password">新しい管理パスワード</string>
+    <string name="new_password">新しいパスワード</string>
     <string name="repeat_password">もう一度入力</string>
     <string name="wrong_password">パスワードが違います</string>
     <string name="password_mismatch">6文字以上で、2回同じものを入力してください</string>
@@ -37,13 +37,6 @@
     <string name="relay_hint">リモート端末とつながっています</string>
     <string name="confirm_remove">%1$s を解除しますか？</string>
     <string name="forgot">パスワードを忘れた</string>
-    <string name="try_again">試行回数が多すぎます。%1$s 後に再試行</string>
-    <string name="recover_title">パスワードの回復</string>
-    <string name="recover_pick">ペアリング済みの端末を選んでください。その端末で管理パスワードのリセットを承認します。</string>
-    <string name="recover_waiting">%1$s で Famiro を開いて承認してください。同じコードが表示されます。</string>
-    <string name="recover_declined">端末で拒否されました</string>
-    <string name="recover_expired">リクエストの期限が切れました</string>
-    <string name="password_note">このパスワードは大切に保管してください。このスマホの外には送られないため、私たちには復元できません。ペアリング済みの端末でリセットを承認できます。</string>
     <string name="screen_lock">画面ロック</string>
     <string name="screen_lock_hint">MyEntrance を開けるよう「なし」に設定</string>
     <string name="devices_help">ここで端末を追加・削除できます。使っていない端末や心当たりのない端末は削除してください。</string>
@@ -55,9 +48,7 @@
     <string name="activation">施錠・解錠</string>
     <string name="active">このハブで有効</string>
     <string name="not_active">未有効</string>
-    <string name="sign_in_note">施錠・解錠にはアカウントで一度だけ ¥3,000 の購入が必要です。状態の確認は無料のままです。</string>
     <string name="email">メールアドレス</string>
-    <string name="account_password">アカウントのパスワード</string>
     <string name="create_account">アカウント作成</string>
     <string name="sign_in">ログイン</string>
     <string name="verify_email">お送りしたメールのリンクを開いてから、戻ってきてください。</string>
@@ -78,4 +69,5 @@
     <string name="activation_failed">ライセンスサーバーに接続できませんでした。もう一度お試しください。</string>
     <string name="move_limit">この購入は最近別のハブに移動しました。しばらくしてからお試しいただくか、サポートにご連絡ください。</string>
     <string name="reset_sent">パスワード再設定のメールを送りました</string>
+    <string name="first_run_note">アカウントでこのハブを守ります。状態の確認は無料、施錠・解錠には一度だけ ¥3,000 の購入が必要です。</string>
 </resources>

@@ -84,34 +84,51 @@ fun HubFrame(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun FirstRun(error: Int?, busy: Boolean, onSubmit: (String, String) -> Unit) {
+fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onSignIn: (String, String) -> Unit, onForgot: (String) -> Unit) {
     val palette = LocalPalette.current
-    var first by remember { mutableStateOf("") }
-    var second by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val ready = email.isNotBlank() && password.isNotEmpty() && !busy
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
         IconBadge(UiR.drawable.ic_lock, palette.accent, 72.dp)
-        Spacer(Modifier.height(20.dp))
-        Text(stringResource(R.string.password), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(24.dp))
-        PasswordField(first, R.string.new_password) { first = it }
+        EmailField(email) { email = it }
         Spacer(Modifier.height(8.dp))
-        PasswordField(second, R.string.repeat_password) { second = it }
+        PasswordField(password, R.string.password) { password = it }
         ErrorLine(error)
         Spacer(Modifier.height(12.dp))
         Text(
-            stringResource(R.string.password_note),
+            stringResource(R.string.first_run_note),
             fontSize = 14.sp,
             lineHeight = 20.sp,
             textAlign = TextAlign.Center,
             color = palette.muted,
             modifier = Modifier.padding(horizontal = 40.dp),
         )
+        TextButton(onClick = { onForgot(email) }, enabled = email.isNotBlank() && !busy) {
+            Text(stringResource(R.string.forgot), color = palette.muted)
+        }
         Spacer(Modifier.weight(1f))
-        PillButton(stringResource(R.string.continue_), palette.accent, enabled = first.isNotEmpty() && !busy, onClick = { onSubmit(first, second) })
-        Spacer(Modifier.height(32.dp))
+        PillButton(stringResource(R.string.sign_in), palette.accent, enabled = ready, onClick = { onSignIn(email, password) })
+        TextButton(onClick = { onCreate(email, password) }, enabled = ready, modifier = Modifier.padding(vertical = 8.dp)) {
+            Text(stringResource(R.string.create_account))
+        }
+        Spacer(Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun EmailField(value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(stringResource(R.string.email)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+        shape = RoundedCornerShape(14.dp),
+    )
 }
 
 @Composable
@@ -436,13 +453,12 @@ private fun IconBadge(icon: Int, color: Color, size: androidx.compose.ui.unit.Dp
     }
 }
 
-enum class PasswordMode { ENTER, CHANGE, CHANGE_TRUSTED }
+enum class PasswordMode { ENTER, CHANGE }
 
 @Composable
 fun PasswordDialog(
     mode: PasswordMode,
     error: Int?,
-    lockedSeconds: Int,
     busy: Boolean,
     onSubmit: (current: String, new: String, repeat: String) -> Unit,
     onForgot: () -> Unit,
@@ -454,17 +470,11 @@ fun PasswordDialog(
     FamiroDialog(
         onDismiss = onDismiss,
         buttons = {
-            if (mode != PasswordMode.CHANGE_TRUSTED) {
-                TextButton(onClick = onForgot) { Text(stringResource(R.string.forgot), color = LocalPalette.current.muted) }
-            }
+            TextButton(onClick = onForgot) { Text(stringResource(R.string.forgot), color = LocalPalette.current.muted) }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            val filled = when (mode) {
-                PasswordMode.ENTER -> current.isNotEmpty()
-                PasswordMode.CHANGE -> current.isNotEmpty() && fresh.isNotEmpty()
-                PasswordMode.CHANGE_TRUSTED -> fresh.isNotEmpty()
-            }
-            TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = filled && !busy && lockedSeconds == 0) {
+            val filled = current.isNotEmpty() && (mode == PasswordMode.ENTER || fresh.isNotEmpty())
+            TextButton(onClick = { onSubmit(current, fresh, repeat) }, enabled = filled && !busy) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.ok), modifier = Modifier.alpha(if (busy) 0f else 1f))
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -473,82 +483,14 @@ fun PasswordDialog(
         },
     ) {
         Column {
-            if (mode != PasswordMode.CHANGE_TRUSTED) {
-                PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
-            }
-            if (mode != PasswordMode.ENTER) {
-                if (mode == PasswordMode.CHANGE) Spacer(Modifier.height(8.dp))
+            PasswordField(current, if (mode == PasswordMode.CHANGE) R.string.current_password else R.string.password) { current = it }
+            if (mode == PasswordMode.CHANGE) {
+                Spacer(Modifier.height(8.dp))
                 PasswordField(fresh, R.string.new_password) { fresh = it }
                 Spacer(Modifier.height(8.dp))
                 PasswordField(repeat, R.string.repeat_password) { repeat = it }
             }
-            if (lockedSeconds > 0) {
-                ErrorText(stringResource(R.string.try_again, "%d:%02d".format(lockedSeconds / 60, lockedSeconds % 60)))
-            } else {
-                ErrorLine(error)
-            }
-        }
-    }
-}
-
-@Composable
-fun RecoverScreen(devices: List<PairedClient>, recovery: Recovery, onPick: (PairedClient) -> Unit, onCancel: () -> Unit) {
-    val palette = LocalPalette.current
-    Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.recover_title), onBack = onCancel)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(8.dp))
-            if (recovery is Recovery.Waiting) {
-                HubCard {
-                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(recovery.code, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp, color = palette.accent)
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            stringResource(R.string.recover_waiting, recovery.device),
-                            fontSize = 16.sp,
-                            lineHeight = 22.sp,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            } else {
-                Text(
-                    stringResource(R.string.recover_pick),
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    color = palette.muted,
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
-                )
-                HubCard {
-                    devices.forEachIndexed { index, device ->
-                        if (index > 0) RowDivider()
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(64.dp)
-                                .clickable { onPick(device) }
-                                .padding(horizontal = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(painterResource(UiR.drawable.ic_phone), contentDescription = null, tint = palette.accent, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(14.dp))
-                            Text(device.name, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
-                        }
-                    }
-                }
-                val ended = when (recovery) {
-                    Recovery.Declined -> R.string.recover_declined
-                    Recovery.Expired -> R.string.recover_expired
-                    else -> null
-                }
-                ErrorText(ended?.let { stringResource(it) } ?: "", Modifier.padding(horizontal = 36.dp, vertical = 8.dp))
-            }
-        }
-        if (recovery is Recovery.Waiting) {
-            PillButton(stringResource(R.string.cancel), palette.muted, enabled = true, onClick = onCancel)
-            Spacer(Modifier.height(32.dp))
+            ErrorLine(error)
         }
     }
 }

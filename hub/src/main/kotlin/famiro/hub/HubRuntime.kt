@@ -19,7 +19,6 @@ import famiro.core.PairingCandidate
 import famiro.core.PairingRequest
 import famiro.core.PairingWindow
 import famiro.core.ReplayGuard
-import famiro.core.ResetDesk
 import famiro.core.WireJson
 import famiro.core.pairingAck
 import kotlinx.coroutines.CoroutineScope
@@ -31,14 +30,6 @@ import kotlinx.serialization.SerializationException
 
 class PendingPairing(val candidate: PairingCandidate)
 
-sealed interface Recovery {
-    data object Idle : Recovery
-    data class Waiting(val device: String, val code: String) : Recovery
-    data object Approved : Recovery
-    data object Declined : Recovery
-    data object Expired : Recovery
-}
-
 class HubRuntime(
     private val context: Context,
     door: DoorController,
@@ -49,13 +40,12 @@ class HubRuntime(
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
     private val invites = PairingWindow(store.keyPair, store.homeId, clock)
-    private val resets = ResetDesk(clock)
     private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
-    val account = Account(context)
+    val account = Account.of(context)
     val activator = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
     val updates = Updates(context, BuildConfig.UPDATE_URL)
     private val handler = CommandHandler(
-        store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey, resets, ::onResetAnswer,
+        store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey,
         onAdmitted = store::markUsed,
         licensing = licensing,
         version = BuildConfig.VERSION_NAME,
@@ -67,9 +57,6 @@ class HubRuntime(
 
     private val _pending = MutableStateFlow<PendingPairing?>(null)
     val pending: StateFlow<PendingPairing?> = _pending
-
-    private val _recovery = MutableStateFlow<Recovery>(Recovery.Idle)
-    val recovery: StateFlow<Recovery> = _recovery
 
     private val _online = MutableStateFlow(false)
     val online: StateFlow<Boolean> = _online
@@ -155,33 +142,6 @@ class HubRuntime(
             relay.stat(License.homeHash(store.homeId), candidate.platform)
         }
         return client
-    }
-
-    fun startRecovery(client: PairedClient) {
-        val relay = relay ?: return
-        val pending = resets.open(client.clientId)
-        _recovery.value = Recovery.Waiting(client.name, pending.code)
-        scope.launch {
-            relay.request(client.clientId, encode(resets.seal(store.keyPair, store.homeId, client.publicKey, pending)))
-            delay(pending.expiresAt - clock())
-            if (resets.pending === pending) {
-                resets.cancel()
-                _recovery.value = Recovery.Expired
-                relay.clearRequest(client.clientId)
-            }
-        }
-    }
-
-    fun endRecovery() {
-        val pending = resets.pending
-        resets.cancel()
-        _recovery.value = Recovery.Idle
-        pending?.let { scope.launch { relay?.clearRequest(it.clientId) } }
-    }
-
-    private fun onResetAnswer(approved: Boolean) {
-        if (approved) store.clearAdminPassword()
-        _recovery.value = if (approved) Recovery.Approved else Recovery.Declined
     }
 
     fun rename(client: PairedClient, name: String) {

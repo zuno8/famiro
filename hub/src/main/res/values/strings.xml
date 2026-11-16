@@ -23,9 +23,9 @@
     <string name="save">Save</string>
     <string name="continue_">Continue</string>
     <string name="name">Name</string>
-    <string name="password">Admin password</string>
+    <string name="password">Account password</string>
     <string name="current_password">Current password</string>
-    <string name="new_password">New admin password</string>
+    <string name="new_password">New password</string>
     <string name="repeat_password">Repeat password</string>
     <string name="wrong_password">Wrong password</string>
     <string name="password_mismatch">At least 6 characters, both the same</string>
@@ -41,13 +41,6 @@
     <string name="relay_hint">Online for remote devices</string>
     <string name="confirm_remove">Remove %1$s?</string>
     <string name="forgot">Forgot password?</string>
-    <string name="try_again">Too many attempts. Try again in %1$s</string>
-    <string name="recover_title">Recover password</string>
-    <string name="recover_pick">Choose a paired device. It will be asked to approve resetting the admin password.</string>
-    <string name="recover_waiting">Open Famiro on %1$s and approve. The same code shows there.</string>
-    <string name="recover_declined">The device declined</string>
-    <string name="recover_expired">The request expired</string>
-    <string name="password_note">Keep this password safe. It never leaves this phone, so we cannot recover it. A paired device can approve a reset.</string>
     <string name="screen_lock">Screen lock</string>
     <string name="screen_lock_hint">Set to None so the hub can open MyEntrance</string>
     <string name="devices_help">Add or remove devices here. Remove devices you no longer use or don\'t recognize.</string>
@@ -59,9 +52,7 @@
     <string name="activation">Lock and unlock</string>
     <string name="active">Active on this hub</string>
     <string name="not_active">Not active</string>
-    <string name="sign_in_note">Lock and unlock need a one-time purchase of ¥3,000 for your account. Status stays free.</string>
     <string name="email">Email</string>
-    <string name="account_password">Account password</string>
     <string name="create_account">Create account</string>
     <string name="sign_in">Sign in</string>
     <string name="verify_email">Open the link we emailed you, then come back.</string>
@@ -82,4 +73,5 @@
     <string name="activation_failed">Could not reach the license server. Try again.</string>
     <string name="move_limit">This purchase moved to another hub recently. Try again later or contact support.</string>
     <string name="reset_sent">Password reset email sent</string>
+    <string name="first_run_note">Your account protects this hub. Checking the status is free; lock and unlock need a one-time purchase of ¥3,000.</string>
 </resources>
