@@ -24,6 +24,12 @@ Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare An
 
 When a new version is out, the hub shows "Update to …" and Famiro tells you. Tap it on the hub device and confirm. Your pairings and settings stay.
 
+## Your account and your pairings
+
+Your paired phones are stored only on the hub device, never in your account or on our relay. Signing in to your account on another device does not show or change your pairings; it only brings your purchase with it.
+
+To move to a new hub device, install Famiro Hub there, sign in, and pair each phone again. If you still have the old device, uninstall Famiro Hub from it.
+
 ## Open source
 
 Famiro Hub and the Famiro app are open source: [github.com/zuno8/famiro](https://github.com/zuno8/famiro). You can read exactly what the hub does on your device, build it yourself, or run it on your own Firebase project instead of our relay. Licensed under Apache-2.0.
