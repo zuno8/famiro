@@ -31,7 +31,7 @@
     <string name="error_other">確認できませんでした</string>
     <string name="status">状態</string>
     <string name="change_password">パスワードを変更</string>
-    <string name="myentrance_hint">登録済みで、このスマホを錠と通信できる場所に</string>
+    <string name="myentrance_hint">登録済みで、この端末を錠と通信できる場所に</string>
     <string name="accessibility_hint">ハブが MyEntrance を操作するため</string>
     <string name="battery_hint">バックグラウンドで動き続けるために必要</string>
     <string name="relay_hint">リモート端末とつながっています</string>

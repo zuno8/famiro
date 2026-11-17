@@ -2,7 +2,7 @@
 
 Check and operate a LIXIL FamiLock from anywhere, without rooting anything.
 
-A dedicated Android phone near the door runs the official MyEntrance app. The famiro hub
+A dedicated Android device (phone or tablet) near the door runs the official MyEntrance app. The famiro hub
 app drives MyEntrance through an Accessibility service. Paired phones send end-to-end
 encrypted commands through a relay that only sees ciphertext. See [docs/protocol.md](docs/protocol.md).
 
@@ -74,7 +74,7 @@ cli/build/install/famiro/bin/famiro status
 
 ## Hub setup
 
-1. Install and register MyEntrance on the hub phone.
+1. Install and register MyEntrance on the hub device.
 2. Install the hub app, open it, turn on its Accessibility service.
 3. In the hub app, tap Allow background. Developer options → Stay awake; Screen lock → None;
    MyEntrance battery → Unrestricted.
@@ -83,6 +83,6 @@ cli/build/install/famiro/bin/famiro status
 5. Open Remote devices and pair each phone with the QR or the code. A paired phone can invite
    another phone from anywhere (Add a phone).
 6. Lock and unlock: open Lock and unlock and buy once. Status is free.
-7. Keep the phone on power within Bluetooth range of the door.
+7. Keep the hub device on power within Bluetooth range of the door.
 
 famiro never redistributes MyEntrance and never talks to the lock directly.

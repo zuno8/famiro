@@ -35,7 +35,7 @@
     <string name="error_other">Check failed</string>
     <string name="status">Status</string>
     <string name="change_password">Change password</string>
-    <string name="myentrance_hint">Registered, and this phone kept within reach of the lock</string>
+    <string name="myentrance_hint">Registered, and this device kept within reach of the lock</string>
     <string name="accessibility_hint">Lets the hub use MyEntrance</string>
     <string name="battery_hint">Keeps the hub working in the background</string>
     <string name="relay_hint">Online for remote devices</string>
