@@ -54,7 +54,7 @@
     <string name="email">Email</string>
     <string name="create_account">Create account</string>
     <string name="sign_in">Sign in</string>
-    <string name="price">¥3,000, one time</string>
+    <string name="price">¥3,000 one-time purchase, unlimited use</string>
     <string name="buy">Buy</string>
     <string name="sign_out">Sign out</string>
     <string name="delete_account">Delete account</string>

@@ -50,7 +50,7 @@
     <string name="email">メールアドレス</string>
     <string name="create_account">アカウント作成</string>
     <string name="sign_in">ログイン</string>
-    <string name="price">¥3,000（買い切り）</string>
+    <string name="price">¥3,000（買い切り・回数無制限）</string>
     <string name="buy">購入する</string>
     <string name="sign_out">ログアウト</string>
     <string name="delete_account">アカウントを削除</string>

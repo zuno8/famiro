@@ -14,11 +14,11 @@ Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare An
 
 1. On the spare device, tap Download above, then open the file.
 2. Allow installing from your browser when Android asks.
-3. Open Famiro Hub and create an account.
+3. Open Famiro Hub, create an account and open the link in the email.
 4. Fix every item under Status until all are ✓.
    On Android 13 or later, Accessibility needs one extra step first: App info → ⋮ → Allow restricted settings.
 5. Open Remote devices, tap Add, and scan the QR with Famiro.
-6. Lock and unlock need a one-time purchase of ¥3,000: open Lock and unlock on the hub, create an account and buy. Checking the status is free.
+6. Lock and unlock need a one-time purchase of ¥3,000, with unlimited use: on the hub, open Account & payment and tap Buy. Checking the status is free.
 
 ## Updates
 

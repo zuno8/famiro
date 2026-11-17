@@ -29,7 +29,7 @@ Do not rely on famiro to determine whether your door is locked or unlocked, or a
 
 ## 4. Purchase, account and refunds
 
-- Checking the lock status is free. Lock and unlock require a one-time purchase of ¥3,000 (tax included) for your account, made in Famiro Hub and paid through Stripe.
+- Checking the lock status is free. Lock and unlock require a one-time purchase of ¥3,000 (tax included) for your account, made in Famiro Hub and paid through Stripe. There is no limit on how often you lock and unlock after that.
 - One purchase activates lock and unlock on one hub at a time. You can move it to another hub, at most once every 30 days. Every phone paired with an activated hub can lock and unlock.
 - Your account cannot open your door from afar: a new phone can only be paired at the hub or invited by a phone that is already paired.
 - Refunds are given only when famiro does not work in your setup, for example when Famiro Hub cannot operate MyEntrance on your hub device. Refunds are not given for a change of mind. Contact us to request one.
