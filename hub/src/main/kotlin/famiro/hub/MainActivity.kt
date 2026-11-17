@@ -168,7 +168,6 @@ class MainActivity : ComponentActivity() {
             onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
             paid = paid,
             update = update,
-            onActivation = { openGate(Gate.ACCOUNT) },
             onUpdate = { runtime?.let { lifecycleScope.launch { it.updates.install() } } },
         )
     }

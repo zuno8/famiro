@@ -257,7 +257,6 @@ fun HubHome(
     onScreenLock: () -> Unit,
     paid: Boolean,
     update: String?,
-    onActivation: () -> Unit,
     onUpdate: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -289,7 +288,7 @@ fun HubHome(
                     R.string.activation,
                     stringResource(if (paid) R.string.active else R.string.paid_hint),
                     paid,
-                    onActivation,
+                    null,
                     optional = true,
                 )
 
