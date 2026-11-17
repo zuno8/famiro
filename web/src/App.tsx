@@ -108,8 +108,11 @@ function PairScreen({ state, controller }: { state: State; controller: Controlle
           <InstallHint promptable={promptable} />
         )}
       </section>
-      <p class="help">{t.pairHelp}</p>
-      <p class="help">{t.pairAgain}</p>
+      <ul class="help">
+        {t.pairHelp.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
       <footer>
         <a href={t.termsUrl}>{t.terms}</a>
         <a href={t.privacyUrl}>{t.privacy}</a>

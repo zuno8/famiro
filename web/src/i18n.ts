@@ -7,9 +7,11 @@ const en = {
   scan: 'Pair',
   updated: 'Updated {0}',
   refresh: 'Refresh',
-  pairHelp:
-    'Famiro works with Famiro Hub, an app on an Android phone with MyEntrance. On the hub, open Remote devices and tap + to show the code.',
-  pairAgain: 'If you lost pairing due to browser data clearance, you can simply pair again.',
+  pairHelp: [
+    'Famiro works with Famiro Hub, an app on an Android device with MyEntrance.',
+    'On the Famiro hub, open Remote devices and tap + to show the code.',
+    'If you lost pairing due to browser data clearance, you can simply pair again.',
+  ],
   enterCode: 'Enter code instead',
   hubCode: 'Hub code',
   ok: 'OK',
@@ -52,9 +54,11 @@ const ja: Strings = {
   scan: 'ペアリング',
   updated: '{0} 更新',
   refresh: '更新',
-  pairHelp:
-    'Famiro は、MyEntrance が入った Android スマホで動く Famiro Hub と一緒に使います。ハブで「リモート端末」の ＋ をタップするとコードが表示されます。',
-  pairAgain: 'ブラウザのデータを消去してペアリングが消えた場合は、もう一度ペアリングするだけで使えます。',
+  pairHelp: [
+    'Famiro は、MyEntrance が入った Android 端末で動く Famiro Hub と一緒に使います。',
+    'Famiro Hub で「リモート端末」を開き、＋ をタップするとコードが表示されます。',
+    'ブラウザのデータを消去してペアリングが消えた場合は、もう一度ペアリングするだけで使えます。',
+  ],
   enterCode: 'コードを入力する',
   hubCode: 'ハブのコード',
   ok: 'OK',
