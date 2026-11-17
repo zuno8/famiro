@@ -123,15 +123,11 @@ private fun PaymentCard(activation: Activation, ready: Boolean, busy: Boolean, o
         }
         if (!paid) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
-                Text(
-                    if (ready) "" else stringResource(R.string.add_blocked),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = palette.unlocked,
-                    modifier = Modifier.height(18.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-                PillButton(stringResource(R.string.buy), palette.accent, enabled = ready && !busy && !activation.busy, onClick = onBuy, modifier = Modifier)
+                if (!ready) {
+                    Text(stringResource(R.string.buy_advice), fontSize = 13.sp, lineHeight = 18.sp, color = palette.unlocked)
+                    Spacer(Modifier.height(12.dp))
+                }
+                PillButton(stringResource(R.string.buy), palette.accent, enabled = !busy && !activation.busy, onClick = onBuy, modifier = Modifier)
             }
         }
     }

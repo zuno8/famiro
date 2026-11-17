@@ -81,4 +81,5 @@
     <string name="account_payment">Account &amp; payment</string>
     <string name="paid_hint">Possible with a paid account</string>
     <string name="relay_needs_accessibility">Needs Accessibility</string>
+    <string name="buy_advice">We advise fixing every item under Status before paying, to make sure lock and unlock work smoothly.</string>
 </resources>

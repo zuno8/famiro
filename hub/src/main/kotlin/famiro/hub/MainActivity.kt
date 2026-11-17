@@ -19,12 +19,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import famiro.core.B64
+import famiro.core.License
+import famiro.core.Licensing
 import famiro.core.PairedClient
 import famiro.ui.FamiroTheme
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -52,6 +55,10 @@ class MainActivity : ComponentActivity() {
     private var confirmNote by mutableStateOf<Int?>(null)
     private val store by lazy { HubStore(applicationContext) }
     private val account by lazy { Account.of(applicationContext) }
+    private val standaloneActivator by lazy {
+        val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
+        Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,8 +70,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshEnv()
         if (account.signedIn && !account.state.value.verified) lifecycleScope.launch { runCatching { account.reload() } }
-        val runtime = MyEntranceService.current?.runtime ?: return
-        if (runtime.activator.pendingCheckout) lifecycleScope.launch { runtime.activator.sync(move = false) }
+        val activator = activator(MyEntranceService.current?.runtime)
+        if (activator.pendingCheckout) lifecycleScope.launch { activator.sync(move = false) }
     }
 
     override fun onStop() {
@@ -80,7 +87,7 @@ class MainActivity : ComponentActivity() {
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
         val door by MyEntranceService.lastDoor.collectAsState()
         val signedIn by account.state.collectAsState()
-        val activation by (runtime?.activator?.state ?: NO_ACTIVATION).collectAsState()
+        val activation by activator(runtime).state.collectAsState()
         val update by (runtime?.updates?.available ?: NO_UPDATE).collectAsState()
         val env = env ?: return
 
@@ -96,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     accountAction {
                         account.signIn(email, password)
                         AdminSession.confirm()
-                        runtime?.activator?.sync(move = true)
+                        activator(runtime).sync(move = true)
                     }
                 },
                 onForgot = { email -> accountAction { account.resetPassword(email).also { accountError = R.string.reset_sent } } },
@@ -124,7 +131,7 @@ class MainActivity : ComponentActivity() {
                 AccountScreen(
                     signedIn,
                     activation,
-                    ready = checks.ready && runtime != null,
+                    ready = checks.ready,
                     busy = working,
                     error = accountError ?: activationError(activation.error),
                     actions = accountActions(runtime),
@@ -259,10 +266,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun activator(runtime: HubRuntime?): Activator = runtime?.activator ?: standaloneActivator
+
     private fun accountActions(runtime: HubRuntime?) = AccountActions(
         onBuy = {
             accountAction {
-                runtime?.activator?.checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                activator(runtime).checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
             }
         },
         onChangePassword = { openGate(Gate.CHANGE) },
@@ -399,7 +408,6 @@ class MainActivity : ComponentActivity() {
         private const val QR_MARGIN = 2
         private val OFFLINE = MutableStateFlow(false)
         private val NO_PAIRING = MutableStateFlow<PendingPairing?>(null)
-        private val NO_ACTIVATION = MutableStateFlow(Activation(paid = false))
         private val NO_UPDATE = MutableStateFlow<Release?>(null)
     }
 }

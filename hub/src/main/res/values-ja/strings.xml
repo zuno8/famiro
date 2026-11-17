@@ -77,4 +77,5 @@
     <string name="account_payment">アカウントと支払い</string>
     <string name="paid_hint">有料アカウントで使えます</string>
     <string name="relay_needs_accessibility">ユーザー補助が必要です</string>
+    <string name="buy_advice">お支払いの前に、ステータスの項目をすべて解決し、施錠・解錠が問題なく動くことを確認することをおすすめします。</string>
 </resources>
