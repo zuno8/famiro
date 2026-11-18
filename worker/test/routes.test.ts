@@ -10,16 +10,17 @@ async function get(path: string, acceptLanguage?: string): Promise<Response> {
 
 describe('routes', () => {
   it.each([
-    ['/done', undefined, 'Payment complete. Return to Famiro Hub.'],
-    ['/done', 'ja-JP,ja;q=0.9,en;q=0.8', 'お支払いが完了しました。Famiro Hub に戻ってください。'],
-    ['/done', 'fr,en-US;q=0.8,ja;q=0.5', 'Payment complete. Return to Famiro Hub.'],
-    ['/cancel', 'en', 'Payment cancelled.'],
-    ['/cancel', 'de, ja', 'お支払いはキャンセルされました。'],
-  ])('GET %s with %s', async (path, lang, line) => {
+    ['/done', undefined, 'Payment complete.', 'Return to Famiro Hub'],
+    ['/done', 'ja-JP,ja;q=0.9,en;q=0.8', 'お支払いが完了しました。', 'Famiro Hub に戻る'],
+    ['/done', 'fr,en-US;q=0.8,ja;q=0.5', 'Payment complete.', 'Return to Famiro Hub'],
+    ['/cancel', 'en', 'Payment cancelled.', 'Return to Famiro Hub'],
+    ['/cancel', 'de, ja', 'お支払いはキャンセルされました。', 'Famiro Hub に戻る'],
+  ])('GET %s with %s', async (path, lang, line, back) => {
     const response = await get(path, lang);
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
     const html = await response.text();
-    expect(html).toContain(`<title>Famiro</title><p>${line}</p>`);
+    expect(html).toContain(`<p>${line}</p><a href="intent://checkout#Intent;scheme=famirohub;end">${back}</a>`);
+    expect(html).toContain('<script>location.href="intent://checkout#Intent;scheme=famirohub;end"</script>');
   });
 
   it.each(['/', '/nope', '/checkout'])('answers 404 for GET %s', async (path) => {
