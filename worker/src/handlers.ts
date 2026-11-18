@@ -1,6 +1,6 @@
 import type { Account } from './auth';
 import { decode } from './base64url';
-import { type Body, readHome, readPlatforms, readSession } from './body';
+import { type Body, readHome, readLocale, readPlatforms, readSession } from './body';
 import { HttpError, json } from './http';
 import { signLicense } from './license';
 import { claimHome, findPurchase } from './purchase';
@@ -17,6 +17,7 @@ const REFUSAL_STATUS = { moved: 409, move_limit: 429 };
 export async function checkout({ account, stripe, settings }: Context, body: Body): Promise<Response> {
   const home = readHome(body);
   const platforms = readPlatforms(body);
+  const locale = readLocale(body);
   if (await findPurchase(stripe, account.uid)) throw new HttpError(409, { error: 'already_paid' });
   const metadata = {
     uid: account.uid,
@@ -31,7 +32,7 @@ export async function checkout({ account, stripe, settings }: Context, body: Bod
     'line_items[0][quantity]': '1',
     client_reference_id: account.uid,
     customer_email: account.email,
-    locale: 'auto',
+    locale,
     success_url: `${settings.PUBLIC_URL}/done?session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${settings.PUBLIC_URL}/cancel`,
     ...nested('metadata', metadata),

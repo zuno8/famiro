@@ -2,6 +2,7 @@ import { badRequest } from './http';
 
 const HOME = /^[A-Za-z0-9_-]{43}$/;
 const SESSION = /^cs_[A-Za-z0-9_]+$/;
+const LOCALES = ['ja', 'en'];
 
 export type Body = Record<string, unknown>;
 export type Platforms = { ios: number; android: number; other: number };
@@ -21,6 +22,12 @@ export function readSession(body: Body): string | undefined {
   if (body.session === undefined) return undefined;
   if (typeof body.session !== 'string' || !SESSION.test(body.session)) throw badRequest();
   return body.session;
+}
+
+export function readLocale(body: Body): string {
+  if (body.locale === undefined) return 'auto';
+  if (typeof body.locale !== 'string' || !LOCALES.includes(body.locale)) throw badRequest();
+  return body.locale;
 }
 
 export function readPlatforms(body: Body): Platforms {

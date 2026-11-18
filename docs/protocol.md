@@ -141,7 +141,7 @@ refused with `bad_license`.
 The hub owner signs in on the hub (Firebase Authentication, email and password) and buys once.
 The hub calls the license server with its Firebase ID token:
 
-- `POST /checkout { home: <home hash>, platforms: { ios, android, other } }` returns a Stripe
+- `POST /checkout { home: <home hash>, platforms: { ios, android, other }, locale: ja | en }` returns a Stripe
   Checkout URL; the purchase is recorded in Stripe under the account's uid.
 - `POST /license { home, session?, move? }` returns `{ license }` for the account's purchase, or
   `not_paid`, `moved` (another hub holds the purchase) or `move_limit` (moved less than 30 days
