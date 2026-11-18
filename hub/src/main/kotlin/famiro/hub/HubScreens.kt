@@ -23,11 +23,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -102,7 +105,9 @@ fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onS
     var entry by rememberSaveable { mutableStateOf(Entry.CREATE) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    val ready = email.isNotBlank() && password.isNotEmpty() && !busy
+    var agreed by rememberSaveable { mutableStateOf(false) }
+    val creating = entry == Entry.CREATE
+    val ready = email.isNotBlank() && password.isNotEmpty() && (agreed || !creating) && !busy
     val submit = { if (entry == Entry.CREATE) onCreate(email, password) else onSignIn(email, password) }
     val scroll = rememberScrollState()
     val typing = WindowInsets.isImeVisible
@@ -126,7 +131,8 @@ fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onS
             Spacer(Modifier.height(12.dp))
             PasswordField(password, R.string.password, Modifier.fillMaxWidth(), onDone = { if (ready) submit() }) { password = it }
             ErrorLine(error)
-            Spacer(Modifier.height(16.dp))
+            Consent(agreed, visible = creating, enabled = !busy) { agreed = it }
+            Spacer(Modifier.height(12.dp))
             PillButton(stringResource(entry.label), palette.accent, enabled = ready, onClick = submit, modifier = Modifier)
             TextButton(
                 onClick = { onForgot(email) },
@@ -193,6 +199,32 @@ fun ConfirmEmail(email: String, busy: Boolean, note: Int?, onContinue: () -> Uni
                 onSignOut()
             },
             onCancel = { signingOut = false },
+        )
+    }
+}
+
+@Composable
+private fun Consent(agreed: Boolean, visible: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val palette = LocalPalette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (visible) 1f else 0f)
+            .toggleable(value = agreed, enabled = visible && enabled, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = agreed,
+            onCheckedChange = null,
+            enabled = visible && enabled,
+            colors = CheckboxDefaults.colors(checkedColor = palette.accent),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            legalLinks(R.string.agree_terms, palette.accent, linked = visible),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = palette.muted,
         )
     }
 }

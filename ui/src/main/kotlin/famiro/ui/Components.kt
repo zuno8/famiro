@@ -80,6 +80,7 @@ fun PillButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier.padding(horizontal = 32.dp),
+    compact: Boolean = false,
 ) {
     Button(
         onClick = onClick,
@@ -93,9 +94,9 @@ fun PillButton(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp),
+            .height(if (compact) 48.dp else 64.dp),
     ) {
-        Text(text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, fontSize = if (compact) 16.sp else 18.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

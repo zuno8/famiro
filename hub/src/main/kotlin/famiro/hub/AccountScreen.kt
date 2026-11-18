@@ -81,6 +81,13 @@ fun AccountScreen(account: AccountState, activation: Activation, ready: Boolean,
                 LinkRow(UiR.drawable.ic_delete, stringResource(R.string.delete_account), palette.danger, { deleting = true }, textColor = palette.danger, enabled = !busy)
             }
             Box(Modifier.padding(horizontal = 40.dp, vertical = 8.dp)) { ErrorLine(error) }
+            Text(
+                legalLinks(R.string.legal_links, palette.muted),
+                fontSize = 13.sp,
+                color = palette.muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            )
         }
     }
     if (signingOut) {
@@ -127,7 +134,7 @@ private fun PaymentCard(activation: Activation, ready: Boolean, busy: Boolean, o
                     Text(stringResource(R.string.buy_advice), fontSize = 13.sp, lineHeight = 18.sp, color = palette.unlocked)
                     Spacer(Modifier.height(12.dp))
                 }
-                PillButton(stringResource(R.string.buy), palette.accent, enabled = !busy && !activation.busy, onClick = onBuy, modifier = Modifier)
+                PillButton(stringResource(R.string.buy), palette.accent, enabled = !busy && !activation.busy, onClick = onBuy, modifier = Modifier, compact = true)
             }
         }
     }
