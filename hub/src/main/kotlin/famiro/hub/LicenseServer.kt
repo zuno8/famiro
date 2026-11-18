@@ -22,8 +22,8 @@ sealed interface CheckoutResult {
 }
 
 class LicenseServer(private val base: String) {
-    suspend fun checkout(token: String, home: String, platforms: Map<String, Int>): CheckoutResult {
-        val body = JSONObject().put("home", home).put("platforms", JSONObject(platforms))
+    suspend fun checkout(token: String, home: String, platforms: Map<String, Int>, locale: String): CheckoutResult {
+        val body = JSONObject().put("home", home).put("platforms", JSONObject(platforms)).put("locale", locale)
         val (status, json) = post("/checkout", token, body) ?: return CheckoutResult.Failed
         return when {
             status == 200 -> CheckoutResult.Open(json.getString("url"), json.getString("session"))

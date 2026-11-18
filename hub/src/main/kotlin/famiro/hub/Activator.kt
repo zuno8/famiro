@@ -4,6 +4,7 @@ import famiro.core.Licensing
 import famiro.core.Platform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.Locale
 
 enum class ActivationError { FAILED, MOVE_LIMIT }
 
@@ -23,7 +24,8 @@ class Activator(
         val token = account.token() ?: return@busy fail()
         val counts = store.clients().groupingBy { it.platform }.eachCount()
         val platforms = listOf(Platform.IOS, Platform.ANDROID, Platform.OTHER).associateWith { counts[it] ?: 0 }
-        when (val result = server.checkout(token, home, platforms)) {
+        val locale = if (Locale.getDefault().language == "ja") "ja" else "en"
+        when (val result = server.checkout(token, home, platforms, locale)) {
             is CheckoutResult.Open -> {
                 store.checkoutSession = result.session
                 result.url
