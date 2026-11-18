@@ -100,12 +100,22 @@ private enum class Entry(val label: Int) { CREATE(R.string.create_account), SIGN
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onSignIn: (String, String) -> Unit, onForgot: (String) -> Unit, onSwitch: () -> Unit) {
+fun FirstRun(
+    busy: Boolean,
+    error: Int?,
+    resetNote: Int?,
+    onCreate: (String, String) -> Unit,
+    onSignIn: (String, String) -> Unit,
+    onForgot: (String) -> Unit,
+    onResetClosed: () -> Unit,
+    onSwitch: () -> Unit,
+) {
     val palette = LocalPalette.current
     var entry by rememberSaveable { mutableStateOf(Entry.CREATE) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
+    var resetting by rememberSaveable { mutableStateOf(false) }
     val creating = entry == Entry.CREATE
     val ready = email.isNotBlank() && password.isNotEmpty() && (agreed || !creating) && !busy
     val submit = { if (entry == Entry.CREATE) onCreate(email, password) else onSignIn(email, password) }
@@ -133,15 +143,27 @@ fun FirstRun(busy: Boolean, error: Int?, onCreate: (String, String) -> Unit, onS
             ErrorLine(error)
             Consent(agreed, visible = creating, enabled = !busy) { agreed = it }
             Spacer(Modifier.height(12.dp))
-            PillButton(stringResource(entry.label), palette.accent, enabled = ready, onClick = submit, modifier = Modifier)
+            PillButton(stringResource(entry.label), palette.accent, enabled = ready, onClick = submit, modifier = Modifier, compact = true)
             TextButton(
-                onClick = { onForgot(email) },
-                enabled = entry == Entry.SIGN_IN && email.isNotBlank() && !busy,
+                onClick = { resetting = true },
+                enabled = entry == Entry.SIGN_IN && !busy,
                 modifier = Modifier.padding(top = 8.dp).alpha(if (entry == Entry.SIGN_IN) 1f else 0f),
             ) {
                 Text(stringResource(R.string.forgot), color = palette.muted)
             }
         }
+    }
+    if (resetting) {
+        ResetDialog(
+            initial = email,
+            busy = busy,
+            note = resetNote,
+            onSend = onForgot,
+            onClose = {
+                resetting = false
+                onResetClosed()
+            },
+        )
     }
 }
 
@@ -186,7 +208,7 @@ fun ConfirmEmail(email: String, busy: Boolean, note: Int?, onContinue: () -> Uni
                 modifier = Modifier.height(18.dp),
             )
             Spacer(Modifier.height(16.dp))
-            PillButton(stringResource(R.string.continue_label), palette.accent, enabled = !busy, onClick = onContinue, modifier = Modifier)
+            PillButton(stringResource(R.string.continue_label), palette.accent, enabled = !busy, onClick = onContinue, modifier = Modifier, compact = true)
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onResend, enabled = !busy) { Text(stringResource(R.string.send_again)) }
             TextButton(onClick = { signingOut = true }, enabled = !busy) { Text(stringResource(R.string.sign_out), color = palette.muted) }
@@ -200,6 +222,27 @@ fun ConfirmEmail(email: String, busy: Boolean, note: Int?, onContinue: () -> Uni
             },
             onCancel = { signingOut = false },
         )
+    }
+}
+
+@Composable
+private fun ResetDialog(initial: String, busy: Boolean, note: Int?, onSend: (String) -> Unit, onClose: () -> Unit) {
+    var email by remember { mutableStateOf(initial) }
+    val sent = note == R.string.reset_sent
+    FamiroDialog(
+        onDismiss = onClose,
+        title = stringResource(R.string.reset_title),
+        buttons = {
+            TextButton(onClick = onClose) { Text(stringResource(if (sent) R.string.ok else R.string.cancel)) }
+            if (!sent) {
+                TextButton(onClick = { onSend(email) }, enabled = email.isNotBlank() && !busy) { Text(stringResource(R.string.send)) }
+            }
+        },
+    ) {
+        Column {
+            EmailField(email, Modifier.fillMaxWidth()) { email = it }
+            ErrorLine(note, ok = sent)
+        }
     }
 }
 
@@ -667,7 +710,7 @@ fun PasswordDialog(
                 Spacer(Modifier.height(8.dp))
                 PasswordField(repeat, R.string.repeat_password) { repeat = it }
             }
-            ErrorLine(error)
+            ErrorLine(error, ok = error == R.string.reset_sent)
         }
     }
 }
@@ -762,15 +805,15 @@ internal fun PasswordField(value: String, label: Int, modifier: Modifier = Modif
 }
 
 @Composable
-internal fun ErrorLine(error: Int?) {
-    ErrorText(error?.let { stringResource(it) } ?: "")
+internal fun ErrorLine(error: Int?, ok: Boolean = false) {
+    ErrorText(error?.let { stringResource(it) } ?: "", color = if (ok) LocalPalette.current.accent else LocalPalette.current.danger)
 }
 
 @Composable
-private fun ErrorText(text: String, modifier: Modifier = Modifier.padding(top = 4.dp, start = 4.dp)) {
+private fun ErrorText(text: String, modifier: Modifier = Modifier.padding(top = 4.dp, start = 4.dp), color: Color = LocalPalette.current.danger) {
     Text(
         text = text,
-        color = LocalPalette.current.danger,
+        color = color,
         fontSize = 13.sp,
         lineHeight = 16.sp,
         modifier = modifier.height(16.dp),

@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var page by mutableStateOf(Page.HOME)
     private var accountError by mutableStateOf<Int?>(null)
     private var confirmNote by mutableStateOf<Int?>(null)
+    private var resetNote by mutableStateOf<Int?>(null)
     private val store by lazy { HubStore(applicationContext) }
     private val account by lazy { Account.of(applicationContext) }
     private val standaloneActivator by lazy {
@@ -106,7 +107,9 @@ class MainActivity : ComponentActivity() {
                         activator(runtime).sync(move = true)
                     }
                 },
-                onForgot = { email -> accountAction { account.resetPassword(email).also { accountError = R.string.reset_sent } } },
+                resetNote = resetNote,
+                onForgot = { email -> noteAction({ resetNote = it }) { account.resetPassword(email).let { R.string.reset_sent } } },
+                onResetClosed = { resetNote = null },
                 onSwitch = { accountError = null },
             )
             return
@@ -279,18 +282,22 @@ class MainActivity : ComponentActivity() {
         onBack = { page = Page.HOME },
     )
 
-    private fun confirmAction(block: suspend () -> Int?) {
+    private fun confirmAction(block: suspend () -> Int?) = noteAction({ confirmNote = it }, block)
+
+    private fun noteAction(set: (Int?) -> Unit, block: suspend () -> Int?) {
         if (working) return
         working = true
-        confirmNote = null
+        set(null)
         lifecycleScope.launch {
-            confirmNote = try {
-                block()
-            } catch (e: AccountException) {
-                accountErrorText(e.error)
-            } finally {
-                working = false
-            }
+            set(
+                try {
+                    block()
+                } catch (e: AccountException) {
+                    accountErrorText(e.error)
+                } finally {
+                    working = false
+                },
+            )
         }
     }
 

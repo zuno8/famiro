@@ -86,4 +86,6 @@
     <string name="privacy">Privacy Policy</string>
     <string name="agree_terms">I agree to the %1$s and the %2$s</string>
     <string name="legal_links">%1$s · %2$s</string>
+    <string name="reset_title">Reset password</string>
+    <string name="send">Send</string>
 </resources>
