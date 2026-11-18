@@ -43,7 +43,7 @@
     <string name="forgot">Forgot password?</string>
     <string name="screen_lock">Screen lock</string>
     <string name="screen_lock_hint">Set to None so the hub can open MyEntrance</string>
-    <string name="devices_help">Add or remove devices here. Remove devices you no longer use or don\'t recognize.</string>
+    <string name="devices_help">Add or remove devices here. Remove devices you no longer use or don\'t recognize. They are securely stored only on this hub device, not in your account.</string>
     <string name="pair_help">Scan the QR code or enter the code in Famiro to pair</string>
     <string name="device_added">Added %1$s</string>
     <string name="device_used">Last used %1$s</string>

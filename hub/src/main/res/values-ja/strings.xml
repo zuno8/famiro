@@ -39,7 +39,7 @@
     <string name="forgot">パスワードを忘れた</string>
     <string name="screen_lock">画面ロック</string>
     <string name="screen_lock_hint">MyEntrance を開けるよう「なし」に設定</string>
-    <string name="devices_help">ここで端末を追加・削除できます。使っていない端末や心当たりのない端末は削除してください。</string>
+    <string name="devices_help">ここで端末を追加・削除できます。使っていない端末や心当たりのない端末は削除してください。端末の情報はこのハブ端末にだけ安全に保存され、アカウントには含まれません。</string>
     <string name="pair_help">Famiro で QR コードを読み取るか、コードを入力してペアリング</string>
     <string name="device_added">追加 %1$s</string>
     <string name="device_used">最終使用 %1$s</string>
