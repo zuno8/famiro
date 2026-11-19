@@ -16,8 +16,6 @@ const en = {
   hubCode: 'Hub code',
   ok: 'OK',
   cancel: 'Cancel',
-  resetBody:
-    'Your hub asks to reset its admin password. Approve only if you started this on the hub and the code matches.',
   notActivated: 'Lock and unlock are not activated on the hub',
   hubUpdate: 'Hub update available',
   install: 'Install',
@@ -60,8 +58,6 @@ const ja: Strings = {
   hubCode: 'ハブのコード',
   ok: 'OK',
   cancel: 'キャンセル',
-  resetBody:
-    'ハブが管理パスワードのリセットを求めています。ハブで自分が操作していて、コードが一致する場合のみ承認してください。',
   notActivated: 'ハブで施錠・解錠が有効になっていません',
   hubUpdate: 'ハブの更新があります',
   install: 'インストール',
