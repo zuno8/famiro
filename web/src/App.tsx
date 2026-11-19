@@ -4,7 +4,7 @@ import type { Controller, State } from './controller';
 import { platform } from './device';
 import { format, t } from './i18n';
 import { Icon } from './icons';
-import { canPrompt, onPromptReady, promptInstall } from './install';
+import { canPrompt, justInstalled, onInstallChange, promptInstall } from './install';
 import { Scanner } from './scanner';
 
 export function App({ controller, home }: { controller: Controller; home: boolean }) {
@@ -72,7 +72,15 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
   const [scanning, setScanning] = useState(false);
   const [entering, setEntering] = useState(false);
   const [promptable, setPromptable] = useState(canPrompt());
-  useEffect(() => onPromptReady(() => setPromptable(true)), []);
+  const [installedNow, setInstalledNow] = useState(justInstalled());
+  useEffect(
+    () =>
+      onInstallChange(() => {
+        setPromptable(canPrompt());
+        setInstalledNow(justInstalled());
+      }),
+    []
+  );
   const onCode = useMemo(
     () => (text: string) => {
       setScanning(false);
@@ -98,7 +106,7 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
             </TextButton>
           </>
         ) : (
-          <InstallHint promptable={promptable} />
+          <InstallHint promptable={promptable} installedNow={installedNow} />
         )}
       </section>
       <ul class="help">
@@ -125,15 +133,15 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
   );
 }
 
-function InstallHint({ promptable }: { promptable: boolean }) {
+function InstallHint({ promptable, installedNow }: { promptable: boolean; installedNow: boolean }) {
   return (
     <>
-      <p class="muted center">{t.installHelp}</p>
+      <p class="muted center">{installedNow ? t.openInstalled : t.installHelp}</p>
       {platform() === 'ios' ? (
         <p class="muted center">{t.iosInstall}</p>
       ) : (
-        <Pill tone="accent" disabled={!promptable} onClick={promptInstall}>
-          {t.install}
+        <Pill tone="accent" disabled={!promptable || installedNow} onClick={promptInstall}>
+          {installedNow ? t.installed : t.install}
         </Pill>
       )}
     </>

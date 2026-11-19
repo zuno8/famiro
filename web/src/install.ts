@@ -3,17 +3,29 @@ interface InstallPrompt extends Event {
 }
 
 let deferred: InstallPrompt | null = null;
+let done = false;
 const listeners = new Set<() => void>();
+const notify = () => {
+  for (const listener of listeners) listener();
+};
 
 addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferred = event as InstallPrompt;
-  for (const listener of listeners) listener();
+  notify();
+});
+
+addEventListener('appinstalled', () => {
+  deferred = null;
+  done = true;
+  notify();
 });
 
 export const canPrompt = (): boolean => deferred !== null;
 
-export function onPromptReady(listener: () => void): () => void {
+export const justInstalled = (): boolean => done;
+
+export function onInstallChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
