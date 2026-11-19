@@ -12,7 +12,6 @@ import famiro.core.Licensing
 import famiro.core.Outcome
 import famiro.core.PairedClient
 import famiro.core.PairingCode
-import famiro.core.Invite
 import famiro.core.License
 import famiro.core.Pairing
 import famiro.core.PairingCandidate
@@ -44,7 +43,6 @@ class HubRuntime(
     val store = HubStore(context, accountId)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
-    private val invites = PairingWindow(store.keyPair, store.homeId, clock)
     private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
     val account = Account.of(context)
     val activator = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
@@ -55,7 +53,6 @@ class HubRuntime(
         licensing = licensing,
         version = BuildConfig.VERSION_NAME,
         update = { updates.available.value?.version },
-        invites = ::openInvite,
     )
     private val listeners = mutableMapOf<String, ListenerRegistration>()
     private var relay: Relay? = null
@@ -92,7 +89,6 @@ class HubRuntime(
     }
 
     private var offerId: String? = null
-    private var inviteId: String? = null
 
     fun openPairing(): Pair<String, String> {
         val offer = window.open()
@@ -102,24 +98,6 @@ class HubRuntime(
         offerId = id
         scope.launch { relay?.offer(id, PairingCode.seal(offer, code)) }
         return offer.toUri() to PairingCode.display(code)
-    }
-
-    private fun openInvite(): Invite? {
-        val relay = relay ?: return null
-        val offer = invites.open()
-        val code = PairingCode.generate()
-        val id = PairingCode.mailboxId(code)
-        inviteId?.let { old -> scope.launch { relay.withdraw(old) } }
-        inviteId = id
-        scope.launch { relay.offer(id, PairingCode.seal(offer, code)) }
-        return Invite(offer.toUri(), PairingCode.display(code))
-    }
-
-    private fun closeInvite() {
-        invites.close()
-        val id = inviteId ?: return
-        inviteId = null
-        scope.launch { relay?.withdraw(id) }
     }
 
     fun closePairing() {
@@ -193,11 +171,6 @@ class HubRuntime(
             return
         }
         val candidate = Pairing.open(request, store.keyPair, store.homeId) ?: return
-        if (invites.check(candidate)) {
-            closeInvite()
-            admit(candidate, candidate.name)
-            return
-        }
         if (!window.check(candidate)) return
         _pending.value = PendingPairing(candidate)
     }
