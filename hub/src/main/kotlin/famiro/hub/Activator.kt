@@ -16,6 +16,7 @@ class Activator(
     private val licensing: Licensing,
     private val store: HubStore,
     private val home: String,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow(Activation(licensing.paid))
     val state: StateFlow<Activation> = _state
@@ -28,6 +29,7 @@ class Activator(
         when (val result = server.checkout(token, home, platforms, locale)) {
             is CheckoutResult.Open -> {
                 store.checkoutSession = result.session
+                store.checkoutStartedAt = now()
                 result.url
             }
             CheckoutResult.AlreadyPaid -> {
@@ -54,7 +56,10 @@ class Activator(
                 licensing.install(result.license)
                 store.checkoutSession = null
             }
-            LicenseResult.NotPaid -> if (session != null) store.checkoutSession = null else licensing.clear()
+            LicenseResult.NotPaid -> when {
+                session == null -> licensing.clear()
+                now() - store.checkoutStartedAt > CHECKOUT_LIFETIME_MS -> store.checkoutSession = null
+            }
             LicenseResult.Moved -> licensing.clear()
             is LicenseResult.MoveLimit -> _state.value = _state.value.copy(error = ActivationError.MOVE_LIMIT)
             LicenseResult.Failed -> _state.value = _state.value.copy(error = ActivationError.FAILED)
@@ -75,3 +80,5 @@ class Activator(
         }
     }
 }
+
+private const val CHECKOUT_LIFETIME_MS = 24 * 60 * 60 * 1000L

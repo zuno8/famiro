@@ -79,6 +79,12 @@ class HubStore(context: Context) : SeqStore, Allowlist, LicenseStore {
             prefs.edit().putString(KEY_CHECKOUT, value).commit()
         }
 
+    var checkoutStartedAt: Long
+        get() = prefs.getLong(KEY_CHECKOUT_AT, 0)
+        set(value) {
+            prefs.edit().putLong(KEY_CHECKOUT_AT, value).commit()
+        }
+
     @Synchronized
     private fun load(key: String): List<PairedClient> {
         val array = JSONArray(prefs.getString(key, "[]"))
@@ -124,5 +130,6 @@ class HubStore(context: Context) : SeqStore, Allowlist, LicenseStore {
         private const val REVOKED_MAX = 20
         private const val KEY_LICENSE = "license"
         private const val KEY_CHECKOUT = "checkout.session"
+        private const val KEY_CHECKOUT_AT = "checkout.startedAt"
     }
 }
