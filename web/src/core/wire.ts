@@ -1,4 +1,4 @@
-export type Op = 'status' | 'lock' | 'unlock' | 'invite';
+export type Op = 'status' | 'lock' | 'unlock';
 export type DoorState = 'locked' | 'unlocked' | 'unknown';
 export type Platform = 'ios' | 'android' | 'other';
 
@@ -11,11 +11,6 @@ export interface Envelope {
   ct: string;
 }
 
-export interface Invite {
-  uri: string;
-  code: string;
-}
-
 export interface Reply {
   seq: number;
   result: 'ok' | 'error';
@@ -25,7 +20,6 @@ export interface Reply {
   paid?: boolean;
   hub?: string;
   update?: string;
-  invite?: Invite;
 }
 
 export const ErrorCode = {
@@ -35,7 +29,6 @@ export const ErrorCode = {
   busy: 'busy',
   revoked: 'revoked',
   notPaid: 'not_paid',
-  noInvite: 'no_invite',
 } as const;
 
 export const PROTOCOL_VERSION = 1;

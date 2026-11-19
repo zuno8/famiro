@@ -288,18 +288,6 @@ button:disabled {
   color: var(--accent);
 }
 
-.dialog .code.small {
-  font-size: 22px;
-  letter-spacing: 3px;
-  font-family: ui-monospace, monospace;
-}
-
-.qr {
-  display: block;
-  width: 100%;
-  border-radius: 12px;
-}
-
 .camera {
   display: block;
   width: 100%;

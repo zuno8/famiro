@@ -8,7 +8,7 @@ import {
   parseOffer,
 } from './core/pairing';
 import { ClientSession } from './core/session';
-import { type DoorState, ErrorCode, type Invite, Mailbox, type Op, type Reply } from './core/wire';
+import { type DoorState, ErrorCode, Mailbox, type Op, type Reply } from './core/wire';
 import { deviceName, platform } from './device';
 import * as relay from './relay';
 import * as store from './store';
@@ -23,8 +23,7 @@ export type Problem =
   | 'busy'
   | 'bad_code'
   | 'pair_failed'
-  | 'network'
-  | 'no_invite';
+  | 'network';
 
 export interface State {
   loading: boolean;
@@ -35,12 +34,10 @@ export interface State {
   updatedAt: number | null;
   paid: boolean;
   update: string | null;
-  invite: Invite | null;
 }
 
 const REPLY_TIMEOUT_MS = 90_000;
 const PAIR_TIMEOUT_MS = 5 * 60_000;
-const DOOR_OPS: Op[] = ['status', 'lock', 'unlock'];
 
 const initial: State = {
   loading: true,
@@ -51,7 +48,6 @@ const initial: State = {
   updatedAt: null,
   paid: false,
   update: null,
-  invite: null,
 };
 
 const problemOf = (code: string): Problem => {
@@ -62,8 +58,6 @@ const problemOf = (code: string): Problem => {
       return 'not_confirmed';
     case ErrorCode.busy:
       return 'busy';
-    case ErrorCode.noInvite:
-      return 'no_invite';
     default:
       return 'app';
   }
@@ -95,10 +89,6 @@ export class Controller {
     if (this.state.door === 'locked') this.run('unlock');
     if (this.state.door === 'unlocked') this.run('lock');
   };
-
-  invite = () => this.run('invite');
-
-  closeInvite = () => this.set({ invite: null });
 
   pairWithLink = (uri: string) => {
     if (this.state.busy) return;
@@ -152,10 +142,10 @@ export class Controller {
     try {
       reply = await this.send(paired, op);
     } catch {
-      return this.set({ ...this.applied(op, null), problem: 'network' });
+      return this.set({ ...this.applied(null), problem: 'network' });
     }
     if (reply?.error === ErrorCode.revoked) return this.forget();
-    this.set(this.applied(op, reply));
+    this.set(this.applied(reply));
   }
 
   private async send(paired: store.Paired, op: Op): Promise<Reply | null> {
@@ -165,16 +155,15 @@ export class Controller {
     return relay.awaitMessage(session.replyId, REPLY_TIMEOUT_MS, (text) => session.reply(text, seq));
   }
 
-  private applied(op: Op, reply: Reply | null): Partial<State> {
+  private applied(reply: Reply | null): Partial<State> {
     const refused = reply?.error === ErrorCode.notPaid;
     const base: Partial<State> = {
       busy: false,
       problem: reply === null ? 'offline' : reply.error && !refused ? problemOf(reply.error) : null,
       paid: reply?.paid ?? this.state.paid,
       update: reply ? (reply.update ?? null) : this.state.update,
-      invite: reply?.invite ?? this.state.invite,
     };
-    if (!DOOR_OPS.includes(op) || refused) return base;
+    if (refused) return base;
     const door = reply?.state ?? 'unknown';
     return { ...base, door, updatedAt: door === 'unknown' ? null : Date.now() };
   }

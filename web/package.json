@@ -17,8 +17,7 @@
     "@noble/hashes": "2.4.0",
     "firebase": "13.1.0",
     "jsqr": "1.4.0",
-    "preact": "11.0.1",
-    "qrcode-generator": "1.4.4"
+    "preact": "11.0.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.3",

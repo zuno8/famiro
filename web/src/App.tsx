@@ -5,7 +5,6 @@ import { installed, platform } from './device';
 import { format, t } from './i18n';
 import { Icon } from './icons';
 import { canPrompt, onPromptReady, promptInstall } from './install';
-import { QrCode } from './qr';
 import { Scanner } from './scanner';
 
 export function App({ controller }: { controller: Controller }) {
@@ -27,9 +26,6 @@ export function App({ controller }: { controller: Controller }) {
         <DoorScreen state={state} controller={controller} />
       ) : (
         <PairScreen state={state} controller={controller} />
-      )}
-      {state.invite && (
-        <InviteDialog uri={state.invite.uri} code={state.invite.code} onClose={controller.closeInvite} />
       )}
     </main>
   );
@@ -58,9 +54,6 @@ function DoorScreen({ state, controller }: { state: State; controller: Controlle
         {t[action]}
       </Pill>
       <p class="note">{!state.paid && state.updatedAt !== null ? t.notActivated : state.update ? t.hubUpdate : ''}</p>
-      <TextButton disabled={state.busy} onClick={controller.invite}>
-        {t.addPhone}
-      </TextButton>
     </section>
   );
 }
@@ -171,15 +164,6 @@ function CodeDialog({ onSubmit, onClose }: { onSubmit: (code: string) => void; o
           onInput={(event) => setCode((event.target as HTMLInputElement).value.toUpperCase())}
         />
       </label>
-    </Dialog>
-  );
-}
-
-function InviteDialog({ uri, code, onClose }: { uri: string; code: string; onClose: () => void }) {
-  return (
-    <Dialog title={t.addPhone} buttons={<TextButton onClick={onClose}>{t.close}</TextButton>}>
-      <QrCode text={uri} />
-      <p class="code small">{code}</p>
     </Dialog>
   );
 }
