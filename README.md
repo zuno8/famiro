@@ -80,9 +80,8 @@ cli/build/install/famiro/bin/famiro status
    MyEntrance battery → Unrestricted.
 4. Create an account (email and password) on the hub's first screen and open the link in the email.
    Every item under Status must be green before pairing or buying.
-5. Open Remote devices and pair each phone with the QR or the code. A paired phone can invite
-   another phone from anywhere (Add a phone).
-6. Lock and unlock: open Lock and unlock and buy once. Status is free.
+5. Open Remote devices and pair each phone with the QR or the code. Phones are added only at the hub.
+6. Lock and unlock: open Account & payment and buy once. Status is free.
 7. Keep the hub device on power within Bluetooth range of the door.
 
 famiro never redistributes MyEntrance and never talks to the lock directly.
