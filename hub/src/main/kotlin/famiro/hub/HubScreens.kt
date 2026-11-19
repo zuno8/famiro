@@ -398,7 +398,12 @@ internal fun LinkRow(
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(text, fontSize = 16.sp, color = textColor)
+            Text(
+                text,
+                fontSize = if (detail == null) 16.sp else 17.sp,
+                fontWeight = if (detail == null) FontWeight.Normal else FontWeight.SemiBold,
+                color = textColor,
+            )
             if (detail != null) Text(detail, fontSize = 13.sp, color = LocalPalette.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, tint = LocalPalette.current.muted, modifier = Modifier.size(22.dp))
@@ -512,17 +517,16 @@ private fun DevicesCard(count: Int, ready: Boolean, panel: DevicesPanel?, onTogg
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(104.dp)
+                .height(72.dp)
                 .clickable(onClick = onToggle)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconBadge(UiR.drawable.ic_phone, palette.accent, 40.dp)
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.devices), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text(pluralStringResource(R.plurals.paired_count, count, count), fontSize = 15.sp, color = palette.muted)
+                Text(stringResource(R.string.devices), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(pluralStringResource(R.plurals.paired_count, count, count), fontSize = 13.sp, color = palette.muted)
             }
             when {
                 panel != null -> Chevron(-90f)
