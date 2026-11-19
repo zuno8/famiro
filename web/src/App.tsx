@@ -1,31 +1,32 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Dial, Dialog, Pill, TextButton } from './components';
 import type { Controller, State } from './controller';
-import { installed, platform } from './device';
+import { platform } from './device';
 import { format, t } from './i18n';
 import { Icon } from './icons';
 import { canPrompt, onPromptReady, promptInstall } from './install';
 import { Scanner } from './scanner';
 
-export function App({ controller }: { controller: Controller }) {
+export function App({ controller, home }: { controller: Controller; home: boolean }) {
   const [state, setState] = useState<State>(controller.current);
   useEffect(() => controller.subscribe(setState), [controller]);
   useEffect(() => {
+    if (!home) return;
     const onVisibility = () => {
       if (!document.hidden) controller.refresh();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [controller]);
+  }, [controller, home]);
 
-  if (state.loading) return <main />;
+  if (home && state.loading) return <main />;
   return (
     <main>
       <header>Famiro</header>
-      {state.paired ? (
+      {home && state.paired ? (
         <DoorScreen state={state} controller={controller} />
       ) : (
-        <PairScreen state={state} controller={controller} />
+        <PairScreen state={state} controller={controller} home={home} />
       )}
     </main>
   );
@@ -67,12 +68,11 @@ function StatusLine({ state }: { state: State }) {
   return <p class={state.problem ? 'status danger' : 'status'}>{text}</p>;
 }
 
-function PairScreen({ state, controller }: { state: State; controller: Controller }) {
+function PairScreen({ state, controller, home }: { state: State; controller: Controller; home: boolean }) {
   const [scanning, setScanning] = useState(false);
   const [entering, setEntering] = useState(false);
   const [promptable, setPromptable] = useState(canPrompt());
   useEffect(() => onPromptReady(() => setPromptable(true)), []);
-  const home = useMemo(installed, []);
   const onCode = useMemo(
     () => (text: string) => {
       setScanning(false);
