@@ -24,7 +24,6 @@ import kotlin.system.exitProcess
 private const val USAGE = """usage:
   famiro pair <famiro://pair?... | qr.png | hub code> <device name>
   famiro status | lock | unlock
-  famiro invite                ask the hub for a code another phone can pair with remotely
   famiro license <key.pem>     sign a license for the paired home and send it to the hub
 
 env: FAMIRO_PROJECT, FAMIRO_DATABASE, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.famiro/client.json)"""
@@ -43,7 +42,6 @@ fun main(args: Array<String>) {
         "status" -> send(rest, stateFile, Op.STATUS)
         "lock" -> send(rest, stateFile, Op.LOCK)
         "unlock" -> send(rest, stateFile, Op.UNLOCK)
-        "invite" -> send(rest, stateFile, Op.INVITE)
         "license" -> license(rest, stateFile, File(args.getOrNull(1) ?: fail(USAGE)))
         else -> fail(USAGE)
     }
@@ -84,7 +82,6 @@ private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op, license: Str
     val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
     val paid = if (reply.paid) "paid" else "unpaid"
     println(listOfNotNull(reply.state.name.lowercase(), reply.error, paid, reply.hub?.let { "hub $it" }, reply.update?.let { "update $it" }).joinToString(" · "))
-    reply.invite?.let { println("pair with ${it.code} or ${it.uri}") }
     if (reply.error != null) exitProcess(2)
 }
 
