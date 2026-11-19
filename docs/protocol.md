@@ -48,19 +48,19 @@ AAD = UTF-8 of `"famiro/1|" + home + "|" + client + "|" + dir`. Nonces are rando
 Command, client to hub:
 
 ```json
-{ "op": "status" | "lock" | "unlock" | "invite", "seq": 42, "ts": 1763870000000 }
+{ "op": "status" | "lock" | "unlock", "seq": 42, "ts": 1763870000000 }
 ```
 
 Reply, hub to client:
 
 ```json
-{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "hub": "0.1.0", "update": "0.2.0", "invite": { "uri": "famiro://pair?...", "code": "XXXXX-XXXXX" } }
+{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "hub": "0.1.0", "update": "0.2.0" }
 ```
 
 `paid` (omitted when false) says the hub holds a valid license; an unpaid hub answers `status` but
 refuses `lock` and `unlock` with `not_paid` without touching the door. `hub` is the hub app
-version, `update` a newer released version when the hub knows one, `invite` the answer to
-`invite`. Both sides ignore fields they do not know.
+version, `update` a newer released version when the hub knows one. Both sides ignore fields
+they do not know.
 
 ## Mailbox
 
@@ -103,14 +103,6 @@ starts it at the current time in milliseconds after a reinstall, so it never goe
 
 The server never sees the secret, so it cannot replace the client key in transit; the QR
 carries the hub key, so it cannot replace that either.
-
-### Invite from a paired phone
-
-Away from the hub, a paired phone sends `{ "op": "invite" }`. The hub opens a second one-time
-secret (5 minutes) and a typed code for it and answers with both in `invite`. A new phone pairs
-with that QR or code exactly as above; the hub admits it without confirmation on its screen,
-because a paired phone already has full access, and closes the invite. An invite refused because
-the hub is offline answers `no_invite`.
 
 ### Typed code
 
@@ -161,4 +153,3 @@ The server stores nothing: Stripe holds the purchase and the home hash that hold
 | `revoked` | the device was removed on the hub |
 | `bad_license` | the license is missing, malformed, for another home or not signed by our key |
 | `not_paid` | lock or unlock on a hub without a license; the door was not touched |
-| `no_invite` | the hub could not open an invite |

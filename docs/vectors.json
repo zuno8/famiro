@@ -21,7 +21,7 @@
     "homeHash": "6kdf94HtSCLIFfW0eT_GPpGQaSE8G39L6mn73DSEodQ",
     "licenseSeed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
     "license": "eyJob21lIjoiQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQSIsInByb2R1Y3QiOiJmYW1pcm8iLCJpc3N1ZWQiOjE3NjM4NzAwMDAwMDB9.tc5XXl2zLqsuINfTmOAsQhYCEkWXEuHkL0c8ZQT-bpB8IgvgP7iuFuPrOiwjNMTmrsPdpSDT_EbEvH1WC_-CAw",
-    "codeOffer": "ZcbdaIHrLPZwEtWY.K5DgS4obYYEjjq_mnVAkX6LfhdVEFfr92Hj2tTxN08U8ef4tqT_4D32qOTEOhz__BworSIQOeNU7qzXhokZwze8eWDtM95EGnIaaGqpa2dL9LnePFXbKejOacg8IMSvx4ed2dVzf2Fk2aelQNIjUnqFInrrneUcLo7W4WpE",
-    "reply": "{\"v\":1,\"home\":\"MzMzMzMzMzMzMzMzMzMzMw\",\"client\":\"0Zvz8IJ4LIe3g_5xNGmK7w\",\"dir\":\"h2c\",\"n\":\"ztsG56LOw3rbaGeb\",\"ct\":\"NLyKes2Yzv3UH0n53fsIknNFlTbaqbBnX1NphBhcbc1w8Pb2breSdDEQrGCfpieaLqu3JhFsKjDXh3cWvFk9bamFlILdA1hrMfob_rP6lzZG6egm_4arB-hJqolGbDsCt9XVtcBFvulxQwjSx4lNMRUo7cCoQJmW2QulQYMBMx07flSWl8XcBFtb-h__m3LQPx1gMoY7v8uMvvdrK-Nc7n0ybwoLI6-OB2-APECGepfYSZ175TQVQmfWM55Bw_Rcgt2LPn2etSxvoq-QvTEYTNy4ZJjXOwHLK2qs0MQx22_rTS598ckZXG1MuGqF_Z2N5yMvhaqeInJ1JcCt\"}",
-    "replyPlain": "{\"seq\":42,\"result\":\"ok\",\"state\":\"locked\",\"ts\":1763870003000,\"paid\":true,\"hub\":\"0.2.0\",\"invite\":{\"uri\":\"famiro://pair?h=MzMzMzMzMzMzMzMzMzMzMw&k=D6poTtKIZ7l_Smot7l34zpdOdrcBjj8iocTPJnhXDyA&s=VVVVVVVVVVVVVVVVVVVVVQ\",\"code\":\"ABCDE-12345\"}}"
+    "codeOffer": "5F0XRXMm26ICdqNj.IqRZlpVjCVNnBeWQUvwkX2MTliN71NMmemyo-G2c9XRSe46zhMH7X_IZluKLXjgon5YRjnlKeRw4RezL9i1KaEVmvuEz_btyXfs8Miob019I2e1c7HmUo93b4Nz7HTmDurY6eWwVZNmczfiiXpbF6Z5hncLzf80ZQ3HFrrM",
+    "reply": "{\"v\":1,\"home\":\"MzMzMzMzMzMzMzMzMzMzMw\",\"client\":\"0Zvz8IJ4LIe3g_5xNGmK7w\",\"dir\":\"h2c\",\"n\":\"bPzF6eiFDP-rglBK\",\"ct\":\"Phfukj6MaJtKlsruPzJa4NV8JR7R2V1P8THo-dFGx2S9iDIw0gJUZ7Y-1i3uYVscwIcSA_tPqep9dC0JvJGhAZHL2T-kiJBNL18qNF1lF8eUG5kkHfovUdWJEUjYQxk-qIwy9hFF\"}",
+    "replyPlain": "{\"seq\":42,\"result\":\"ok\",\"state\":\"locked\",\"ts\":1763870003000,\"paid\":true,\"hub\":\"0.2.0\"}"
 }

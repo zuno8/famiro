@@ -27,7 +27,6 @@ enum class Op {
     @SerialName("lock") LOCK,
     @SerialName("unlock") UNLOCK,
     @SerialName("license") LICENSE,
-    @SerialName("invite") INVITE,
 }
 
 @Serializable
@@ -51,7 +50,6 @@ object ErrorCode {
     const val REVOKED = "revoked"
     const val BAD_LICENSE = "bad_license"
     const val NOT_PAID = "not_paid"
-    const val NO_INVITE = "no_invite"
 }
 
 @Serializable
@@ -67,7 +65,6 @@ data class Reply(
     val paid: Boolean = false,
     val hub: String? = null,
     val update: String? = null,
-    val invite: Invite? = null,
 )
 
 @Serializable
@@ -75,9 +72,6 @@ data class PairingRequest(val pub: String, val env: Envelope)
 
 @Serializable
 data class PairingHello(val name: String, val platform: String = Platform.OTHER, val mac: String)
-
-@Serializable
-data class Invite(val uri: String, val code: String)
 
 object Mailbox {
     const val COLLECTION = "mailbox"

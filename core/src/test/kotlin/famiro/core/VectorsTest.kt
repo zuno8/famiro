@@ -52,7 +52,7 @@ class VectorsTest {
 
     private fun sealedByHub(): Map<String, String> {
         val channel = Channel.forHub(hub, homeId, client.publicKey)
-        val reply = Reply(42, ResultCode.OK, DoorState.LOCKED, null, 1_763_870_003_000L, paid = true, hub = "0.2.0", invite = Invite(offer.toUri(), "ABCDE-12345"))
+        val reply = Reply(42, ResultCode.OK, DoorState.LOCKED, null, 1_763_870_003_000L, paid = true, hub = "0.2.0")
         return mapOf(
             "codeOffer" to PairingCode.seal(offer, code),
             "reply" to WireJson.encodeToString(Envelope.serializer(), channel.seal(Direction.H2C, WireJson.encodeToString(Reply.serializer(), reply).toByteArray())),
