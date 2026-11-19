@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.tasks.await
 
-data class AccountState(val email: String?, val verified: Boolean)
+data class AccountState(val uid: String?, val email: String?, val verified: Boolean)
 
 enum class AccountError { WRONG_PASSWORD, EMAIL_IN_USE, WEAK_PASSWORD, INVALID_EMAIL, TOO_MANY, NETWORK, OTHER }
 
@@ -85,7 +85,7 @@ class Account private constructor(context: Context) {
     }
 
     private fun stateOf(user: FirebaseUser?): AccountState =
-        if (user == null || user.isAnonymous) AccountState(null, false) else AccountState(user.email, user.isEmailVerified)
+        if (user == null || user.isAnonymous) AccountState(null, null, false) else AccountState(user.uid, user.email, user.isEmailVerified)
 
     private suspend fun <T> guard(block: suspend () -> T): T = try {
         block()

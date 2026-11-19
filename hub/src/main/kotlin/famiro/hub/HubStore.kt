@@ -1,6 +1,7 @@
 package famiro.hub
 
 import android.content.Context
+import android.content.SharedPreferences
 import famiro.core.Allowlist
 import famiro.core.B64
 import famiro.core.Crypto
@@ -13,8 +14,8 @@ import famiro.core.SeqStore
 import org.json.JSONArray
 import org.json.JSONObject
 
-class HubStore(context: Context) : SeqStore, Allowlist, LicenseStore {
-    private val prefs = context.getSharedPreferences("famiro", Context.MODE_PRIVATE)
+class HubStore(context: Context, account: String) : SeqStore, Allowlist, LicenseStore {
+    private val prefs = adopt(context, account)
 
     val keyPair: KeyPair by lazy {
         prefs.getString(KEY_PRIVATE, null)?.let { KeyPair.fromPrivate(B64.decode(it)) }
@@ -123,6 +124,35 @@ class HubStore(context: Context) : SeqStore, Allowlist, LicenseStore {
     private fun usedKey(clientId: String) = "used.$clientId"
 
     companion object {
+        private const val LEGACY = "famiro"
+
+        private fun name(account: String) = "famiro.account.$account"
+
+        fun forget(context: Context, account: String) {
+            context.deleteSharedPreferences(name(account))
+        }
+
+        @Synchronized
+        private fun adopt(context: Context, account: String): SharedPreferences {
+            val prefs = context.getSharedPreferences(name(account), Context.MODE_PRIVATE)
+            val legacy = context.getSharedPreferences(LEGACY, Context.MODE_PRIVATE)
+            if (legacy.contains(KEY_HOME) && prefs.all.isEmpty()) {
+                val copy = prefs.edit()
+                legacy.all.forEach { (key, value) ->
+                    when (value) {
+                        is String -> copy.putString(key, value)
+                        is Long -> copy.putLong(key, value)
+                        is Int -> copy.putInt(key, value)
+                        is Boolean -> copy.putBoolean(key, value)
+                        is Float -> copy.putFloat(key, value)
+                    }
+                }
+                copy.commit()
+                legacy.edit().clear().commit()
+            }
+            return prefs
+        }
+
         private const val KEY_PRIVATE = "hub.private"
         private const val KEY_HOME = "hub.home"
         private const val KEY_CLIENTS = "clients"

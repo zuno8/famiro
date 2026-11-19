@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.google.zxing.BarcodeFormat
@@ -54,12 +55,9 @@ class MainActivity : ComponentActivity() {
     private var accountError by mutableStateOf<Int?>(null)
     private var confirmNote by mutableStateOf<Int?>(null)
     private var resetNote by mutableStateOf<Int?>(null)
-    private val store by lazy { HubStore(applicationContext) }
     private val account by lazy { Account.of(applicationContext) }
-    private val standaloneActivator by lazy {
-        val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
-        Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
-    }
+    private var standalone: Activator? = null
+    private var standaloneFor: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,7 +69,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshEnv()
         if (account.signedIn && !account.state.value.verified) lifecycleScope.launch { runCatching { account.reload() } }
-        val activator = activator(MyEntranceService.current?.runtime)
+        val activator = activator() ?: return
         if (activator.pendingCheckout) lifecycleScope.launch { activator.sync(move = false) }
     }
 
@@ -83,12 +81,12 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Content() {
         val service by MyEntranceService.running.collectAsState()
-        val runtime = service?.runtime
+        val runtime by MyEntranceService.runtimes.collectAsState()
         val online by (runtime?.online ?: OFFLINE).collectAsState()
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
         val door by MyEntranceService.lastDoor.collectAsState()
         val signedIn by account.state.collectAsState()
-        val activation by activator(runtime).state.collectAsState()
+        val activation by remember(signedIn.uid, runtime) { activator()?.state ?: NO_ACTIVATION }.collectAsState()
         val update by (runtime?.updates?.available ?: NO_UPDATE).collectAsState()
         val env = env ?: return
 
@@ -104,7 +102,7 @@ class MainActivity : ComponentActivity() {
                     accountAction {
                         account.signIn(email, password)
                         AdminSession.confirm()
-                        activator(runtime).sync(move = true)
+                        activator()?.sync(move = true)
                     }
                 },
                 resetNote = resetNote,
@@ -137,7 +135,7 @@ class MainActivity : ComponentActivity() {
                     ready = checks.ready,
                     busy = working,
                     error = accountError ?: activationError(activation.error),
-                    actions = accountActions(runtime),
+                    actions = accountActions(),
                 )
             }
             else -> Home(checks, door, env, signedIn.email.orEmpty(), activation.paid, update?.version, runtime)
@@ -268,17 +266,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun activator(runtime: HubRuntime?): Activator = runtime?.activator ?: standaloneActivator
+    private fun store(): HubStore? = account.state.value.uid?.let { HubStore(applicationContext, it) }
 
-    private fun accountActions(runtime: HubRuntime?) = AccountActions(
+    private fun activator(): Activator? {
+        val uid = account.state.value.uid ?: return null
+        MyEntranceService.runtimes.value?.takeIf { it.accountId == uid }?.let { return it.activator }
+        if (standaloneFor != uid) {
+            val store = HubStore(applicationContext, uid)
+            val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
+            standalone = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
+            standaloneFor = uid
+        }
+        return standalone
+    }
+
+    private fun accountActions() = AccountActions(
         onBuy = {
             accountAction {
-                activator(runtime).checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                activator()?.checkout()?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
             }
         },
         onChangePassword = { openGate(Gate.CHANGE) },
         onSignOut = { accountAction { account.signOut().also { lock() } } },
-        onDelete = { password -> accountAction { account.delete(password).also { lock() } } },
+        onDelete = { password ->
+            accountAction {
+                val uid = account.state.value.uid
+                account.delete(password)
+                lock()
+                uid?.let { HubStore.forget(applicationContext, it) }
+            }
+        },
         onBack = { page = Page.HOME },
     )
 
@@ -312,6 +329,7 @@ class MainActivity : ComponentActivity() {
                 accountError = accountErrorText(e.error)
             } finally {
                 working = false
+                refreshEnv()
             }
         }
     }
@@ -376,7 +394,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshDevices() {
-        devices = store.clients()
+        devices = store()?.clients().orEmpty()
         refreshEnv()
     }
 
@@ -385,7 +403,7 @@ class MainActivity : ComponentActivity() {
             myEntrance = MyEntranceScreen.installed(this),
             battery = unrestricted(),
             noScreenLock = !(getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isKeyguardSecure,
-            deviceCount = store.clients().size,
+            deviceCount = store()?.clients()?.size ?: 0,
         )
     }
 
@@ -413,6 +431,7 @@ class MainActivity : ComponentActivity() {
         private const val QR_PIXELS = 720
         private const val QR_MARGIN = 2
         private val OFFLINE = MutableStateFlow(false)
+        private val NO_ACTIVATION = MutableStateFlow(Activation(paid = false))
         private val NO_PAIRING = MutableStateFlow<PendingPairing?>(null)
         private val NO_UPDATE = MutableStateFlow<Release?>(null)
     }

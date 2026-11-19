@@ -22,6 +22,9 @@ import famiro.core.ReplayGuard
 import famiro.core.WireJson
 import famiro.core.pairingAck
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,10 +36,12 @@ class PendingPairing(val candidate: PairingCandidate)
 class HubRuntime(
     private val context: Context,
     door: DoorController,
-    private val scope: CoroutineScope,
+    parent: CoroutineScope,
     onOutcome: (Outcome) -> Unit,
+    val accountId: String,
 ) {
-    val store = HubStore(context)
+    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+    val store = HubStore(context, accountId)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
     private val invites = PairingWindow(store.keyPair, store.homeId, clock)
@@ -79,9 +84,11 @@ class HubRuntime(
     }
 
     fun stop() {
+        closePairing()
         listeners.values.forEach { it.remove() }
         listeners.clear()
         _online.value = false
+        scope.cancel()
     }
 
     private var offerId: String? = null

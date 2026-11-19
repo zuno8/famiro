@@ -14,21 +14,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MyEntranceService : AccessibilityService() {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "hub task failed", e) },
     )
-    private lateinit var door: DoorController
-    lateinit var runtime: HubRuntime
-        private set
+    private var door: DoorController? = null
+
+    val runtime: HubRuntime? get() = runtimes.value
 
     override fun onServiceConnected() {
-        if (::runtime.isInitialized) return
-        door = DoorController(AwakeScreen(MyEntranceScreen(this), this), SystemClock::elapsedRealtime)
-        runtime = HubRuntime(applicationContext, door, scope, ::record)
-        runtime.start()
+        if (door != null) return
+        val controller = DoorController(AwakeScreen(MyEntranceScreen(this), this), SystemClock::elapsedRealtime)
+        door = controller
         running.value = this
+        scope.launch {
+            Account.of(applicationContext).state.map { it.uid }.distinctUntilChanged().collect { uid ->
+                runtimes.value?.stop()
+                runtimes.value = uid?.let { HubRuntime(applicationContext, controller, scope, ::record, it).apply { start() } }
+            }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -37,7 +45,8 @@ class MyEntranceService : AccessibilityService() {
 
     override fun onDestroy() {
         running.value = null
-        if (::runtime.isInitialized) runtime.stop()
+        runtimes.value?.stop()
+        runtimes.value = null
         scope.cancel()
         super.onDestroy()
     }
@@ -57,6 +66,8 @@ class MyEntranceService : AccessibilityService() {
         private const val TAG = "famiro"
 
         val running = MutableStateFlow<MyEntranceService?>(null)
+
+        val runtimes = MutableStateFlow<HubRuntime?>(null)
 
         val current: MyEntranceService? get() = running.value
     }
