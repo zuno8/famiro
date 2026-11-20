@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Dial, Dialog, Pill, TextButton } from './components';
 import type { Controller, State } from './controller';
-import { platform } from './device';
+import { macSafari, platform } from './device';
 import { format, t } from './i18n';
 import { Icon } from './icons';
 import { canPrompt, justInstalled, onInstallChange, promptInstall } from './install';
@@ -133,12 +133,27 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
   );
 }
 
+const PROMPT_WAIT_MS = 3000;
+
 function InstallHint({ promptable, installedNow }: { promptable: boolean; installedNow: boolean }) {
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), PROMPT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const manual =
+    platform() === 'ios'
+      ? t.iosInstall
+      : macSafari()
+        ? t.macInstall
+        : waited && !promptable && !installedNow
+          ? t.otherInstall
+          : null;
   return (
     <>
       <p class="muted center">{installedNow ? t.openInstalled : t.installHelp}</p>
-      {platform() === 'ios' ? (
-        <p class="muted center">{t.iosInstall}</p>
+      {manual ? (
+        <p class="muted center">{manual}</p>
       ) : (
         <Pill tone="accent" disabled={!promptable || installedNow} onClick={promptInstall}>
           {installedNow ? t.installed : t.install}

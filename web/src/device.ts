@@ -11,6 +11,11 @@ export function platform(): Platform {
   return 'other';
 }
 
+export const macSafari = (): boolean => {
+  const agent = navigator.userAgent;
+  return /Macintosh/.test(agent) && /Version\/[\d.]+ Safari\//.test(agent) && navigator.maxTouchPoints <= 1;
+};
+
 export async function deviceName(): Promise<string> {
   const agent = navigator.userAgent;
   if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return 'iPad';
