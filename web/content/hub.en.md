@@ -8,7 +8,7 @@ Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare An
 
 - A spare Android device (phone or tablet) that stays near the door, on power and on Wi-Fi.
 - MyEntrance installed on it and registered to your lock.
-- Famiro on your own phone: open [famiro.sugulabs.com](/) and add it to your home screen.
+- Famiro on your own phone, tablet or computer: open [famiro.sugulabs.com](/) and install it. It installs from Chrome or Edge, and from Safari on iPhone, iPad and Mac.
 
 ## Install
 
