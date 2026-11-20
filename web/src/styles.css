@@ -271,10 +271,6 @@ button:disabled {
   white-space: nowrap;
 }
 
-.chip svg {
-  color: #0a84ff;
-}
-
 .scrim {
   position: fixed;
   inset: 0;
