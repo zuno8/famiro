@@ -225,6 +225,11 @@ button:disabled {
   text-align: left;
 }
 
+.help.single {
+  padding: 0;
+  text-align: center;
+}
+
 .help li + li {
   margin-top: 6px;
 }
