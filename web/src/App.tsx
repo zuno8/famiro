@@ -109,20 +109,9 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
           <InstallHint promptable={promptable} installedNow={installedNow} />
         )}
       </section>
-      {home ? (
-        <ul class="help">
-          <li>
-            <WorksWith />
-          </li>
-          {t.pairHelp.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      ) : (
-        <p class="help single">
-          <WorksWith />
-        </p>
-      )}
+      <p class="help">
+        <HubLine template={home ? t.showCode : t.worksWith} />
+      </p>
       <footer>
         <a href={t.termsUrl}>{t.terms}</a>
         <a href={t.privacyUrl}>{t.privacy}</a>
@@ -141,13 +130,23 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
   );
 }
 
-function WorksWith() {
-  const [before, after] = t.worksWith.split('{0}');
+function HubLine({ template }: { template: string }) {
   return (
     <>
-      {before}
-      <a href="/hub">Famiro Hub</a>
-      {after}
+      {template.split('|').map((phrase) => {
+        const [before, after] = phrase.split('{0}');
+        return (
+          <span class="phrase" key={phrase}>
+            {before}
+            {after !== undefined && (
+              <>
+                <a href="/hub">Famiro Hub</a>
+                {after}
+              </>
+            )}
+          </span>
+        );
+      })}
     </>
   );
 }

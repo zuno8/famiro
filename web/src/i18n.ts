@@ -8,10 +8,7 @@ const en = {
   updated: 'Updated {0}',
   refresh: 'Refresh',
   worksWith: 'Works with {0}.',
-  pairHelp: [
-    'On the Famiro hub, open Remote devices and tap + to show the code.',
-    'If you lost pairing due to browser data clearance, you can simply pair again.',
-  ],
+  showCode: 'On {0}, open Remote devices and tap + to show the code.',
   enterCode: 'Enter code instead',
   hubCode: 'Hub code',
   ok: 'OK',
@@ -54,10 +51,7 @@ const ja: Strings = {
   updated: '{0} 更新',
   refresh: '更新',
   worksWith: '{0} と一緒に使います。',
-  pairHelp: [
-    'Famiro Hub で「リモート端末」を開き、＋ をタップするとコードが表示されます。',
-    'ブラウザのデータを消去してペアリングが消えた場合は、もう一度ペアリングするだけで使えます。',
-  ],
+  showCode: '{0} の「リモート端末」で|＋ をタップしてコードを表示します。',
   enterCode: 'コードを入力する',
   hubCode: 'ハブのコード',
   ok: 'OK',

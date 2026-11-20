@@ -215,23 +215,17 @@ button:disabled {
   text-align: center;
 }
 
+.phrase {
+  display: inline-block;
+}
+
 .help {
   max-width: 400px;
   margin: 20px 24px 0;
-  padding-left: 20px;
   font-size: 14px;
   line-height: 20px;
   color: var(--muted);
-  text-align: left;
-}
-
-.help.single {
-  padding: 0;
   text-align: center;
-}
-
-.help li + li {
-  margin-top: 6px;
 }
 
 .muted {
