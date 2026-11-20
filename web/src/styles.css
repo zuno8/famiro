@@ -240,6 +240,41 @@ button:disabled {
   line-height: 21px;
 }
 
+.steps {
+  margin: 20px 0 0;
+  min-height: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--outline);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.chip svg {
+  color: #0a84ff;
+}
+
 .scrim {
   position: fixed;
   inset: 0;

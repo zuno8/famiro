@@ -3,7 +3,7 @@ import { Dial, Dialog, Pill, TextButton } from './components';
 import type { Controller, State } from './controller';
 import { macSafari, platform } from './device';
 import { format, t } from './i18n';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 import { canPrompt, justInstalled, onInstallChange, promptInstall } from './install';
 import { Scanner } from './scanner';
 
@@ -141,25 +141,40 @@ function InstallHint({ promptable, installedNow }: { promptable: boolean; instal
     const timer = setTimeout(() => setWaited(true), PROMPT_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
-  const manual =
-    platform() === 'ios'
-      ? t.iosInstall
-      : macSafari()
-        ? t.macInstall
-        : waited && !promptable && !installedNow
-          ? t.otherInstall
-          : null;
+  const steps =
+    platform() === 'ios' ? (
+      <Steps labels={t.iosSteps} icons={['share', null, 'addBox']} />
+    ) : macSafari() ? (
+      <Steps labels={t.macSteps} icons={[null, null]} />
+    ) : null;
   return (
     <>
       <p class="muted center">{installedNow ? t.openInstalled : t.installHelp}</p>
-      {manual ? (
-        <p class="muted center">{manual}</p>
-      ) : (
-        <Pill tone="accent" disabled={!promptable || installedNow} onClick={promptInstall}>
-          {installedNow ? t.installed : t.install}
-        </Pill>
-      )}
+      {steps ??
+        (waited && !promptable && !installedNow ? (
+          <p class="muted center steps">{t.otherInstall}</p>
+        ) : (
+          <Pill tone="accent" disabled={!promptable || installedNow} onClick={promptInstall}>
+            {installedNow ? t.installed : t.install}
+          </Pill>
+        ))}
     </>
+  );
+}
+
+function Steps({ labels, icons }: { labels: string[]; icons: (IconName | null)[] }) {
+  return (
+    <div class="steps">
+      {labels.map((label, i) => (
+        <span class="step" key={label}>
+          {i > 0 && <span aria-hidden="true">›</span>}
+          <span class="chip">
+            {icons[i] && <Icon name={icons[i]} size={18} />}
+            {label}
+          </span>
+        </span>
+      ))}
+    </div>
   );
 }
 
