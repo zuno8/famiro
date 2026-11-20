@@ -145,14 +145,14 @@ function InstallHint({ promptable, installedNow }: { promptable: boolean; instal
     platform() === 'ios' ? (
       <Steps labels={t.iosSteps} icons={['share', null, 'addBox']} after={[null, 'chevronDown', null]} />
     ) : macSafari() ? (
-      <Steps labels={t.macSteps} icons={[null, null]} />
+      <Steps labels={t.macSteps} />
     ) : null;
   return (
     <>
       <p class="muted center">{installedNow ? t.openInstalled : t.installHelp}</p>
       {steps ??
         (waited && !promptable && !installedNow ? (
-          <p class="muted center steps">{t.otherInstall}</p>
+          <Steps labels={t.otherSteps} />
         ) : (
           <Pill tone="accent" disabled={!promptable || installedNow} onClick={promptInstall}>
             {installedNow ? t.installed : t.install}
@@ -164,26 +164,23 @@ function InstallHint({ promptable, installedNow }: { promptable: boolean; instal
 
 function Steps({
   labels,
-  icons,
+  icons = [],
   after = [],
 }: {
   labels: string[];
-  icons: (IconName | null)[];
+  icons?: (IconName | null)[];
   after?: (IconName | null)[];
 }) {
   return (
-    <div class="steps">
+    <ol class="steps">
       {labels.map((label, i) => (
-        <span class="step" key={label}>
-          {i > 0 && <span aria-hidden="true">›</span>}
-          <span class="chip">
-            {icons[i] && <Icon name={icons[i]} size={18} />}
-            {label}
-            {after[i] && <Icon name={after[i]} size={18} />}
-          </span>
-        </span>
+        <li class="step" key={label}>
+          {icons[i] && <Icon name={icons[i]} size={18} />}
+          {label}
+          {after[i] && <Icon name={after[i]} size={18} />}
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 

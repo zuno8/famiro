@@ -241,29 +241,38 @@ button:disabled {
 }
 
 .steps {
-  margin: 20px 0 0;
-  min-height: 56px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
+  width: fit-content;
+  margin: 16px auto 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  gap: 12px;
 }
 
 .step {
-  display: inline-flex;
+  counter-increment: step;
+  display: flex;
   align-items: center;
   gap: 8px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--text);
+  text-align: left;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text);
-  font-size: 15px;
-  white-space: nowrap;
+.step::before {
+  content: counter(step);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border-radius: 50%;
+  border: 1px solid var(--outline);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .scrim {
