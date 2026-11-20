@@ -143,7 +143,7 @@ function InstallHint({ promptable, installedNow }: { promptable: boolean; instal
   }, []);
   const steps =
     platform() === 'ios' ? (
-      <Steps labels={t.iosSteps} icons={['share', null, 'addBox']} />
+      <Steps labels={t.iosSteps} icons={['share', null, 'addBox']} after={[null, 'chevronDown', null]} />
     ) : macSafari() ? (
       <Steps labels={t.macSteps} icons={[null, null]} />
     ) : null;
@@ -162,7 +162,15 @@ function InstallHint({ promptable, installedNow }: { promptable: boolean; instal
   );
 }
 
-function Steps({ labels, icons }: { labels: string[]; icons: (IconName | null)[] }) {
+function Steps({
+  labels,
+  icons,
+  after = [],
+}: {
+  labels: string[];
+  icons: (IconName | null)[];
+  after?: (IconName | null)[];
+}) {
   return (
     <div class="steps">
       {labels.map((label, i) => (
@@ -171,6 +179,7 @@ function Steps({ labels, icons }: { labels: string[]; icons: (IconName | null)[]
           <span class="chip">
             {icons[i] && <Icon name={icons[i]} size={18} />}
             {label}
+            {after[i] && <Icon name={after[i]} size={18} />}
           </span>
         </span>
       ))}
