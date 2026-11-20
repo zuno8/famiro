@@ -6,7 +6,7 @@
     <string name="relay">接続</string>
     <string name="locked">施錠中</string>
     <string name="unlocked">解錠中</string>
-    <string name="unknown">ドア</string>
+    <string name="unknown">MyEntrance</string>
     <string name="updated">%1$s 確認</string>
     <string name="devices">リモート端末</string>
     <plurals name="paired_count">

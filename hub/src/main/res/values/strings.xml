@@ -8,7 +8,7 @@
     <string name="relay">Connection</string>
     <string name="locked">Locked</string>
     <string name="unlocked">Unlocked</string>
-    <string name="unknown">Door</string>
+    <string name="unknown">MyEntrance</string>
     <string name="updated">Checked %1$s</string>
     <string name="devices">Remote devices</string>
     <plurals name="paired_count">
