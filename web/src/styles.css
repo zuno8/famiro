@@ -369,3 +369,7 @@ footer {
 footer a {
   color: var(--muted);
 }
+
+.help a {
+  color: var(--accent);
+}

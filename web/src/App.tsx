@@ -111,17 +111,21 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
       </section>
       {home ? (
         <ul class="help">
+          <li>
+            <WorksWith />
+          </li>
           {t.pairHelp.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
       ) : (
-        <p class="help single">{t.pairHelp[0]}</p>
+        <p class="help single">
+          <WorksWith />
+        </p>
       )}
       <footer>
         <a href={t.termsUrl}>{t.terms}</a>
         <a href={t.privacyUrl}>{t.privacy}</a>
-        <a href="/hub">Famiro Hub</a>
       </footer>
       {scanning && <Scanner onCode={onCode} onClose={() => setScanning(false)} />}
       {entering && (
@@ -133,6 +137,17 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
           onClose={() => setEntering(false)}
         />
       )}
+    </>
+  );
+}
+
+function WorksWith() {
+  const [before, after] = t.worksWith.split('{0}');
+  return (
+    <>
+      {before}
+      <a href="/hub">Famiro Hub</a>
+      {after}
     </>
   );
 }

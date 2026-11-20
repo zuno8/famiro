@@ -7,8 +7,8 @@ const en = {
   scan: 'Pair',
   updated: 'Updated {0}',
   refresh: 'Refresh',
+  worksWith: 'Works with {0}.',
   pairHelp: [
-    'Famiro works with Famiro Hub, an app on an Android device with MyEntrance.',
     'On the Famiro hub, open Remote devices and tap + to show the code.',
     'If you lost pairing due to browser data clearance, you can simply pair again.',
   ],
@@ -53,8 +53,8 @@ const ja: Strings = {
   scan: 'ペアリング',
   updated: '{0} 更新',
   refresh: '更新',
+  worksWith: '{0} と一緒に使います。',
   pairHelp: [
-    'Famiro は、MyEntrance が入った Android 端末で動く Famiro Hub と一緒に使います。',
     'Famiro Hub で「リモート端末」を開き、＋ をタップするとコードが表示されます。',
     'ブラウザのデータを消去してペアリングが消えた場合は、もう一度ペアリングするだけで使えます。',
   ],
