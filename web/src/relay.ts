@@ -1,12 +1,13 @@
 import { type FirebaseApp, initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import {
-  deleteDoc,
+  type DocumentReference,
   doc,
   type Firestore,
   getDoc,
   getFirestore,
   onSnapshot,
+  runTransaction,
   setDoc,
   Timestamp,
 } from 'firebase/firestore';
@@ -44,9 +45,17 @@ export async function watch(id: string, onMessage: (text: string) => void): Prom
   return onSnapshot(target, (snapshot) => {
     if (!snapshot.exists() || snapshot.metadata.hasPendingWrites) return;
     const text = snapshot.get('env') as string | undefined;
-    deleteDoc(snapshot.ref).catch(() => undefined);
-    if (text) onMessage(text);
+    if (!text) return;
+    consume(snapshot.ref.firestore, snapshot.ref, text);
+    onMessage(text);
   });
+}
+
+function consume(db: Firestore, target: DocumentReference, text: string) {
+  runTransaction(db, async (transaction) => {
+    const current = await transaction.get(target);
+    if (current.get('env') === text) transaction.delete(target);
+  }).catch(() => undefined);
 }
 
 export function awaitMessage<T>(id: string, timeoutMs: number, accept: (text: string) => T | null): Promise<T | null> {

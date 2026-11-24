@@ -5,8 +5,18 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import {
+  Timestamp,
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  runTransaction,
+  setDoc,
+} from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const HOME = "H".repeat(22);
 const CLIENT = "C".repeat(22);
@@ -60,6 +70,20 @@ describe("mailbox", () => {
 
   it("an existing message can be replaced", async () => {
     await assertSucceeds(setDoc(doc(user(), REPLY), message({ env: "newer" })));
+  });
+
+  it("a reader deletes only the message it read", async () => {
+    const db = user();
+    const consume = (text: string) =>
+      runTransaction(db, async (transaction) => {
+        const current = await transaction.get(doc(db, REPLY));
+        if (current.get("env") === text) transaction.delete(doc(db, REPLY));
+      });
+    await setDoc(doc(db, REPLY), message({ env: "newer" }));
+    await assertSucceeds(consume("ciphertext"));
+    expect((await getDoc(doc(db, REPLY))).get("env")).toBe("newer");
+    await assertSucceeds(consume("newer"));
+    expect((await getDoc(doc(db, REPLY))).exists()).toBe(false);
   });
 
   it("nobody can list the mailbox", async () => {
