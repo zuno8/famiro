@@ -46,34 +46,51 @@ export async function watch(id: string, onMessage: (text: string) => void): Prom
     if (!snapshot.exists() || snapshot.metadata.hasPendingWrites) return;
     const text = snapshot.get('env') as string | undefined;
     if (!text) return;
-    consume(snapshot.ref.firestore, snapshot.ref, text);
+    take(snapshot.ref.firestore, snapshot.ref, text).catch(() => undefined);
     onMessage(text);
   });
 }
 
-function consume(db: Firestore, target: DocumentReference, text: string) {
-  runTransaction(db, async (transaction) => {
+function take(db: Firestore, target: DocumentReference, text: string): Promise<boolean> {
+  return runTransaction(db, async (transaction) => {
     const current = await transaction.get(target);
-    if (current.get('env') === text) transaction.delete(target);
-  }).catch(() => undefined);
+    if (current.get('env') !== text) return false;
+    transaction.delete(target);
+    return true;
+  });
 }
 
-export function awaitMessage<T>(id: string, timeoutMs: number, accept: (text: string) => T | null): Promise<T | null> {
+export function awaitMessage<T>(
+  id: string,
+  timeoutMs: number,
+  accept: (text: string) => T | null,
+  giveUp?: Promise<boolean>
+): Promise<T | null> {
   return new Promise((resolve, reject) => {
     let stop: (() => void) | null = null;
+    let done = false;
     const timer = setTimeout(() => finish(null), timeoutMs);
     const finish = (value: T | null) => {
+      if (done) return;
+      done = true;
       clearTimeout(timer);
       stop?.();
       resolve(value);
     };
+    giveUp?.then((yes) => yes && finish(null));
     watch(id, (text) => {
       const value = accept(text);
       if (value !== null) finish(value);
     })
       .then((unsubscribe) => {
-        stop = unsubscribe;
+        if (done) unsubscribe();
+        else stop = unsubscribe;
       })
       .catch(reject);
   });
+}
+
+export async function withdraw(id: string, text: string): Promise<boolean> {
+  const target = await ref(id);
+  return take(target.firestore, target, text).catch(() => false);
 }

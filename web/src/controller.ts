@@ -38,6 +38,7 @@ export interface State {
 
 const REPLY_TIMEOUT_MS = 90_000;
 const PAIR_TIMEOUT_MS = 5 * 60_000;
+const PICKUP_MS = 10_000;
 
 const initial: State = {
   loading: true,
@@ -151,8 +152,12 @@ export class Controller {
   private async send(paired: store.Paired, op: Op): Promise<Reply | null> {
     const session = this.session(paired);
     const seq = await store.nextSeq();
-    await relay.put(session.commandId, session.command(op, seq, Date.now()));
-    return relay.awaitMessage(session.replyId, REPLY_TIMEOUT_MS, (text) => session.reply(text, seq));
+    const command = session.command(op, seq, Date.now());
+    await relay.put(session.commandId, command);
+    const unclaimed = new Promise<void>((done) => setTimeout(done, PICKUP_MS)).then(() =>
+      relay.withdraw(session.commandId, command)
+    );
+    return relay.awaitMessage(session.replyId, REPLY_TIMEOUT_MS, (text) => session.reply(text, seq), unclaimed);
   }
 
   private applied(reply: Reply | null): Partial<State> {
