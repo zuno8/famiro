@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import famiro.core.LockScreen
 import famiro.core.ScreenState
@@ -36,8 +37,12 @@ class MyEntranceScreen(private val service: AccessibilityService) : LockScreen {
         }
     }
 
-    override suspend fun tapToggle(): Boolean =
-        find(ID_BUTTON)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+    override suspend fun tapToggle(): Boolean {
+        val button = find(ID_BUTTON)
+        val tapped = button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
+        if (!tapped) Log.w(TAG, "tap failed: found=${button != null} enabled=${button?.isEnabled} clickable=${button?.isClickable}")
+        return tapped
+    }
 
     private fun launch(flags: Int) {
         val intent = Intent().setClassName(PACKAGE, LAUNCH_ACTIVITY).addFlags(flags)
@@ -66,6 +71,7 @@ class MyEntranceScreen(private val service: AccessibilityService) : LockScreen {
 
     companion object {
         const val PACKAGE = "jp.lixil.myentrance"
+        private const val TAG = "famiro"
         private const val LAUNCH_ACTIVITY = "$PACKAGE.controller.activity.WelcomeActivity"
         private const val ID_STATUS = "lockStatusText"
         private const val ID_BUTTON = "lockChangeBtn"
