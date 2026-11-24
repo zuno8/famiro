@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
         refreshEnv()
         if (account.signedIn && !account.state.value.verified) lifecycleScope.launch { runCatching { account.reload() } }
         val activator = activator() ?: return
-        if (activator.pendingCheckout) lifecycleScope.launch { activator.sync(move = false) }
+        if (account.state.value.verified) lifecycleScope.launch { activator.sync(move = false) }
     }
 
     override fun onStop() {

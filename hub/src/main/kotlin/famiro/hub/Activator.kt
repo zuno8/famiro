@@ -47,8 +47,6 @@ class Activator(
         }
     }
 
-    val pendingCheckout: Boolean get() = store.checkoutSession != null
-
     private suspend fun claim(token: String, move: Boolean) {
         val session = store.checkoutSession
         when (val result = server.license(token, home, session, move)) {
