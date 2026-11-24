@@ -8,6 +8,7 @@ interface LockScreen {
     suspend fun open(): Boolean
     suspend fun read(): ScreenState
     suspend fun tapToggle(): Boolean
+    suspend fun dismiss()
 }
 
 data class Outcome(val state: DoorState, val error: String? = null)
@@ -41,7 +42,12 @@ class DoorController(
         waitOutCooldown()
         val state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
         if (state == target) return Outcome(state)
-        if (!screen.tapToggle()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
+        if (!screen.tapToggle()) {
+            screen.dismiss()
+            val shown = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
+            if (shown == target) return Outcome(shown)
+            if (!screen.tapToggle()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
+        }
         lastActuation = clock()
         return if (reached(target)) Outcome(target) else Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED)
     }

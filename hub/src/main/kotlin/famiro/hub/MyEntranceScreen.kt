@@ -44,6 +44,11 @@ class MyEntranceScreen(private val service: AccessibilityService) : LockScreen {
         return tapped
     }
 
+    override suspend fun dismiss() {
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        delay(1_000)
+    }
+
     private fun launch(flags: Int) {
         val intent = Intent().setClassName(PACKAGE, LAUNCH_ACTIVITY).addFlags(flags)
         service.startActivity(intent)

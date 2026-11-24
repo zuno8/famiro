@@ -23,6 +23,8 @@ class AwakeScreen(private val screen: LockScreen, context: Context) : LockScreen
 
     override suspend fun tapToggle(): Boolean = screen.tapToggle()
 
+    override suspend fun dismiss() = screen.dismiss()
+
     companion object {
         private const val WAKE_LIMIT_MS = 2 * 60_000L
     }

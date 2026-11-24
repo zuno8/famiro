@@ -14,8 +14,10 @@ class FakeScreen(
     private val ignoredTaps: Int = 0,
     private val blindAfterTap: Boolean = false,
     private val tapMisses: Boolean = false,
+    private var covered: Boolean = false,
 ) : LockScreen {
     var taps = 0
+    var dismissals = 0
     private var reads = 0
 
     override suspend fun open(): Boolean = visible
@@ -27,11 +29,16 @@ class FakeScreen(
     }
 
     override suspend fun tapToggle(): Boolean {
+        if (tapMisses || covered) return false
         taps++
-        if (tapMisses) return false
         if (taps <= ignoredTaps) return true
         state = if (state == ScreenState.LOCKED) ScreenState.UNLOCKED else ScreenState.LOCKED
         return true
+    }
+
+    override suspend fun dismiss() {
+        dismissals++
+        covered = false
     }
 }
 
@@ -72,10 +79,19 @@ class DoorControllerTest {
     }
 
     @Test
-    fun missedTapFailsAtOnce() = runTest {
+    fun missedTapFailsWithoutWaiting() = runTest {
         val screen = FakeScreen(ScreenState.UNLOCKED, tapMisses = true)
         assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(1, screen.dismissals)
         assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun coveredButtonIsUncoveredAndTappedOnce() = runTest {
+        val screen = FakeScreen(ScreenState.UNLOCKED, covered = true)
+        assertEquals(Outcome(DoorState.LOCKED), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(1, screen.dismissals)
+        assertEquals(1, screen.taps)
     }
 
     @Test
