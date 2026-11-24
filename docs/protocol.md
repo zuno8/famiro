@@ -74,7 +74,8 @@ request as JSON) and `expireAt` (at most 10 minutes ahead; a Firestore TTL delet
 | `<homeId>_r_<clientId>` | hub | client |
 | `<codeId>_o` | hub (pairing offer for a typed code) | client |
 
-The reader deletes a message as soon as it has read it. Rules allow get, set and delete by id
+The reader deletes a message as soon as it has read it, in a transaction that deletes only if
+the mailbox still holds that message, so a late delete never removes the next one. Rules allow get, set and delete by id
 to any signed-in (anonymous) user and deny listing, so a mailbox is reachable only by someone
 who knows the 128-bit `homeId` from the QR. Anyone who has it can still only drop or delay
 messages: forging or reading one needs the keys.
