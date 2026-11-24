@@ -52,6 +52,7 @@ class MyEntranceService : AccessibilityService() {
     }
 
     private fun record(outcome: Outcome) {
+        Log.i(TAG, "outcome ${outcome.state} ${outcome.error ?: "ok"}")
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         lastDoor.value = DoorView(
             state = outcome.state,
