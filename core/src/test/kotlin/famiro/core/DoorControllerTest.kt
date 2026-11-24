@@ -13,6 +13,7 @@ class FakeScreen(
     private val syncAfterReads: Int = 0,
     private val ignoredTaps: Int = 0,
     private val blindAfterTap: Boolean = false,
+    private val tapMisses: Boolean = false,
 ) : LockScreen {
     var taps = 0
     private var reads = 0
@@ -27,6 +28,7 @@ class FakeScreen(
 
     override suspend fun tapToggle(): Boolean {
         taps++
+        if (tapMisses) return false
         if (taps <= ignoredTaps) return true
         state = if (state == ScreenState.LOCKED) ScreenState.UNLOCKED else ScreenState.LOCKED
         return true
@@ -67,6 +69,13 @@ class DoorControllerTest {
         val screen = FakeScreen(ScreenState.LOCKED)
         assertEquals(Outcome(DoorState.UNLOCKED), controller(screen).ensure(DoorState.UNLOCKED))
         assertEquals(1, screen.taps)
+    }
+
+    @Test
+    fun missedTapFailsAtOnce() = runTest {
+        val screen = FakeScreen(ScreenState.UNLOCKED, tapMisses = true)
+        assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE), controller(screen).ensure(DoorState.LOCKED))
+        assertEquals(0L, currentTime)
     }
 
     @Test

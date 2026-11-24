@@ -41,7 +41,7 @@ class DoorController(
         waitOutCooldown()
         val state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
         if (state == target) return Outcome(state)
-        screen.tapToggle()
+        if (!screen.tapToggle()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
         lastActuation = clock()
         return if (reached(target)) Outcome(target) else Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED)
     }
