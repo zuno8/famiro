@@ -2,6 +2,7 @@ package famiro.hub
 
 import android.util.Log
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import famiro.core.Mailbox
@@ -48,9 +49,16 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
             }
             if (snapshot == null || !snapshot.exists() || snapshot.metadata.hasPendingWrites()) return@addSnapshotListener
             val envelope = snapshot.getString("env") ?: return@addSnapshotListener
-            snapshot.reference.delete()
+            consume(snapshot.reference, envelope)
             handle(envelope)
         }
+
+    private fun consume(ref: DocumentReference, envelope: String) {
+        db.runTransaction { transaction ->
+            if (transaction.get(ref).getString("env") == envelope) transaction.delete(ref)
+            null
+        }.addOnFailureListener { Log.w(TAG, "consume ${ref.id} failed", it) }
+    }
 
     private fun doc(id: String) = db.collection(Mailbox.COLLECTION).document(id)
 
