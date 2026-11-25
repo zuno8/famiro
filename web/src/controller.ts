@@ -36,9 +36,9 @@ export interface State {
   update: string | null;
 }
 
-const REPLY_TIMEOUT_MS = 90_000;
+const REPLY_TIMEOUT_MS = 15_000;
 const PAIR_TIMEOUT_MS = 5 * 60_000;
-const PICKUP_MS = 10_000;
+const PICKUP_MS = 5_000;
 
 const initial: State = {
   loading: true,
