@@ -374,7 +374,7 @@ fun HubHome(
                     LinkRow(UiR.drawable.ic_refresh, stringResource(R.string.update_to, update), palette.accent, onUpdate)
                     RowDivider()
                 }
-                LinkRow(UiR.drawable.ic_person, stringResource(R.string.account_payment), palette.muted, onAccount, detail = email)
+                LinkRow(UiR.drawable.ic_person, stringResource(R.string.account_payment), palette.accent, onAccount, detail = email)
             }
             Spacer(Modifier.height(32.dp))
         }
@@ -392,10 +392,18 @@ internal fun LinkRow(
     enabled: Boolean = true,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp).height(if (detail == null) 56.dp else 68.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = if (detail == null) 20.dp else 16.dp)
+            .height(if (detail == null) 56.dp else 72.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        if (detail == null) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        } else {
+            IconBadge(icon, tint, 40.dp)
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
