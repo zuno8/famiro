@@ -1,11 +1,12 @@
 package famiro.core
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class FakeScreen(
     var state: ScreenState,
@@ -15,12 +16,16 @@ class FakeScreen(
     private val blindAfterTap: Boolean = false,
     private val tapMisses: Boolean = false,
     private var covered: Boolean = false,
+    private val openMs: Long = 0,
 ) : LockScreen {
     var taps = 0
     var dismissals = 0
     private var reads = 0
 
-    override suspend fun open(): Boolean = visible
+    override suspend fun open(): Boolean {
+        delay(openMs)
+        return visible
+    }
 
     override suspend fun read(): ScreenState {
         reads++
@@ -52,9 +57,18 @@ class DoorControllerTest {
     }
 
     @Test
-    fun statusReportsNotSyncedAfterTimeout() = runTest {
+    fun statusReportsNotSyncedWithinTheBudget() = runTest {
         val screen = FakeScreen(ScreenState.NOT_SYNCED)
         assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED), controller(screen).status())
+        assertEquals(DoorTiming().budgetMs, currentTime)
+    }
+
+    @Test
+    fun slowAppStopsAtTheBudget() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED, openMs = 60_000)
+        assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE), controller(screen).ensure(DoorState.UNLOCKED))
+        assertEquals(DoorTiming().budgetMs, currentTime)
+        assertEquals(0, screen.taps)
     }
 
     @Test
@@ -99,6 +113,7 @@ class DoorControllerTest {
         val screen = FakeScreen(ScreenState.UNLOCKED, ignoredTaps = 1)
         assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED), controller(screen).ensure(DoorState.LOCKED))
         assertEquals(1, screen.taps)
+        assertEquals(DoorTiming().budgetMs, currentTime)
     }
 
     @Test
@@ -109,13 +124,21 @@ class DoorControllerTest {
     }
 
     @Test
-    fun secondActuationWaitsOutTheCooldown() = runTest {
+    fun secondActuationWithinTheCooldownIsBusy() = runTest {
         val screen = FakeScreen(ScreenState.LOCKED)
         val door = controller(screen)
         door.ensure(DoorState.UNLOCKED)
-        val firstTapAt = currentTime - 2_000
+        assertEquals(Outcome(DoorState.UNKNOWN, ErrorCode.BUSY), door.ensure(DoorState.LOCKED))
+        assertEquals(1, screen.taps)
+    }
+
+    @Test
+    fun actuationAfterTheCooldownTaps() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED)
+        val door = controller(screen)
+        door.ensure(DoorState.UNLOCKED)
+        advanceTimeBy(DoorTiming().cooldownMs)
         assertEquals(Outcome(DoorState.LOCKED), door.ensure(DoorState.LOCKED))
         assertEquals(2, screen.taps)
-        assertTrue(currentTime - firstTapAt >= DoorTiming().cooldownMs)
     }
 }

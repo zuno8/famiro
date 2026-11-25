@@ -1,6 +1,7 @@
 package famiro.core
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class ScreenState { LOCKED, UNLOCKED, NOT_SYNCED, NOT_VISIBLE }
 
@@ -14,9 +15,8 @@ interface LockScreen {
 data class Outcome(val state: DoorState, val error: String? = null)
 
 data class DoorTiming(
-    val pollMs: Long = 2_000,
-    val syncTimeoutMs: Long = 40_000,
-    val confirmTimeoutMs: Long = 22_000,
+    val pollMs: Long = 1_000,
+    val budgetMs: Long = 12_000,
     val cooldownMs: Long = 15_000,
 )
 
@@ -25,55 +25,64 @@ class DoorController(
     private val clock: () -> Long,
     private val timing: DoorTiming = DoorTiming(),
 ) {
+    private enum class Stage(val error: String) {
+        OPENING(ErrorCode.APP_UNAVAILABLE),
+        READING(ErrorCode.NOT_SYNCED),
+        TAPPED(ErrorCode.NOT_CONFIRMED),
+    }
+
     private var lastActuation: Long? = null
 
-    suspend fun status(): Outcome {
-        if (!screen.open()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
-        val state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
-        return Outcome(state)
+    suspend fun status(): Outcome = within { stage ->
+        if (!screen.open()) return@within Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
+        stage(Stage.READING)
+        Outcome(synced())
     }
 
     suspend fun ensure(target: DoorState): Outcome {
         require(target != DoorState.UNKNOWN)
-        if (!screen.open()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
-        val start = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
-        if (start == target) return Outcome(start)
-
-        waitOutCooldown()
-        val state = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
-        if (state == target) return Outcome(state)
-        if (!screen.tapToggle()) {
-            screen.dismiss()
-            val shown = synced() ?: return Outcome(DoorState.UNKNOWN, ErrorCode.NOT_SYNCED)
-            if (shown == target) return Outcome(shown)
-            if (!screen.tapToggle()) return Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
+        if (coolingDown()) return Outcome(DoorState.UNKNOWN, ErrorCode.BUSY)
+        return within { stage ->
+            if (!screen.open()) return@within Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
+            stage(Stage.READING)
+            val start = synced()
+            if (start == target) return@within Outcome(start)
+            if (!screen.tapToggle()) {
+                screen.dismiss()
+                val shown = synced()
+                if (shown == target) return@within Outcome(shown)
+                if (!screen.tapToggle()) return@within Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
+            }
+            lastActuation = clock()
+            stage(Stage.TAPPED)
+            reached(target)
+            Outcome(target)
         }
-        lastActuation = clock()
-        return if (reached(target)) Outcome(target) else Outcome(DoorState.UNKNOWN, ErrorCode.NOT_CONFIRMED)
     }
 
-    private suspend fun waitOutCooldown() {
-        val last = lastActuation ?: return
-        val remaining = timing.cooldownMs - (clock() - last)
-        if (remaining > 0) delay(remaining)
+    private suspend fun within(block: suspend (stage: (Stage) -> Unit) -> Outcome): Outcome {
+        var current = Stage.OPENING
+        return withTimeoutOrNull(timing.budgetMs) { block { current = it } }
+            ?: Outcome(DoorState.UNKNOWN, current.error)
     }
 
-    private suspend fun synced(): DoorState? {
-        val deadline = clock() + timing.syncTimeoutMs
+    private fun coolingDown(): Boolean {
+        val last = lastActuation ?: return false
+        return clock() - last < timing.cooldownMs
+    }
+
+    private suspend fun synced(): DoorState {
         while (true) {
             screen.read().toDoorState()?.let { return it }
-            if (clock() >= deadline) return null
             delay(timing.pollMs)
         }
     }
 
-    private suspend fun reached(target: DoorState): Boolean {
-        val deadline = clock() + timing.confirmTimeoutMs
-        while (clock() < deadline) {
+    private suspend fun reached(target: DoorState) {
+        while (true) {
             delay(timing.pollMs)
-            if (screen.read().toDoorState() == target) return true
+            if (screen.read().toDoorState() == target) return
         }
-        return false
     }
 
     private fun ScreenState.toDoorState(): DoorState? = when (this) {
