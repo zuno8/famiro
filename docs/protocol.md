@@ -76,9 +76,10 @@ request as JSON) and `expireAt` (at most 10 minutes ahead; a Firestore TTL delet
 
 The reader deletes a message as soon as it has read it, in a transaction that deletes only if
 the mailbox still holds that message, so a late delete never removes the next one. A phone takes
-back a command no hub has picked up within 10 seconds, the same way, and reports the hub as
+back a command no hub has picked up within 5 seconds, the same way, and reports the hub as
 not answering; a command therefore never runs later, for example when another account signs
-in on the hub. Rules allow get, set and delete by id
+in on the hub. A phone waits at most 15 seconds for a reply, and the hub ends every command
+within 12 seconds, reporting the step it stopped at. Rules allow get, set and delete by id
 to any signed-in (anonymous) user and deny listing, so a mailbox is reachable only by someone
 who knows the 128-bit `homeId` from the QR. Anyone who has it can still only drop or delay
 messages: forging or reading one needs the keys.
@@ -153,7 +154,7 @@ The server stores nothing: Stripe holds the purchase and the home hash that hold
 | `not_synced` | MyEntrance could not reach the lock over BLE |
 | `app_unavailable` | MyEntrance lock view did not appear |
 | `not_confirmed` | the door did not reach the target state after one tap; the hub never taps again |
-| `busy` | another command is running |
+| `busy` | another command is running, or the last lock action was under 15 seconds ago |
 | `revoked` | the device was removed on the hub |
 | `bad_license` | the license is missing, malformed, for another home or not signed by our key |
 | `not_paid` | lock or unlock on a hub without a license; the door was not touched |
