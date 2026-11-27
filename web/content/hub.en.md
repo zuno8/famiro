@@ -2,7 +2,7 @@
 
 Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare Android device (phone or tablet) near your door and operates the official MyEntrance app for you. Your phones control it through the Famiro app.
 
-[Download Famiro Hub](https://github.com/k4i-n/famiro/releases/latest) · Android 8 or later
+[Download Famiro Hub](https://github.com/zuno8/famiro/releases/latest) · Android 8 or later
 
 ## You need
 
@@ -32,7 +32,7 @@ To move to a new hub device, install Famiro Hub there, sign in, and pair each ph
 
 ## Open source
 
-Famiro Hub and the Famiro app are open source: [github.com/k4i-n/famiro](https://github.com/k4i-n/famiro). You can read exactly what the hub does on your device, build it yourself, or run it on your own Firebase project instead of our relay. Licensed under Apache-2.0.
+Famiro Hub and the Famiro app are open source: [github.com/zuno8/famiro](https://github.com/zuno8/famiro). You can read exactly what the hub does on your device, build it yourself, or run it on your own Firebase project instead of our relay. Licensed under Apache-2.0.
 
 Commands are end-to-end encrypted between your phones and your hub. Our relay only passes ciphertext and cannot open your door.
 
