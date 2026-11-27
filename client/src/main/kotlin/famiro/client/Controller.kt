@@ -16,10 +16,14 @@ import famiro.core.Platform
 import famiro.core.Reply
 import famiro.core.ResultCode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Problem { CODE_NOT_FOUND, REVOKED, OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
@@ -117,11 +121,23 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    private suspend fun send(current: Paired, op: Op): Reply? = withTimeoutOrNull(REPLY_TIMEOUT_MS) {
+    private suspend fun send(current: Paired, op: Op): Reply? = coroutineScope {
         val session = current.session()
         val seq = store.nextSeq()
-        mailbox.put(session.commandId, session.command(op, seq, System.currentTimeMillis()))
-        mailbox.await(session.replyId, REPLY_TIMEOUT_MS) { session.reply(it, seq) }
+        val command = session.command(op, seq, System.currentTimeMillis())
+        mailbox.put(session.commandId, command)
+        val reply = async { mailbox.await(session.replyId, REPLY_TIMEOUT_MS) { session.reply(it, seq) } }
+        val unclaimed = async {
+            delay(PICKUP_MS)
+            mailbox.withdraw(session.commandId, command)
+        }
+        select {
+            reply.onAwait { it }
+            unclaimed.onAwait { taken -> if (taken) null else reply.await() }
+        }.also {
+            reply.cancel()
+            unclaimed.cancel()
+        }
     }
 
     private fun apply(state: UiState, op: Op, reply: Reply?): UiState {
@@ -148,7 +164,8 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         (Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL).take(NAME_MAX)
 
     companion object {
-        private const val REPLY_TIMEOUT_MS = 90_000L
+        private const val REPLY_TIMEOUT_MS = 15_000L
+        private const val PICKUP_MS = 5_000L
         private val DOOR_OPS = setOf(Op.STATUS, Op.LOCK, Op.UNLOCK)
         private const val PAIR_TIMEOUT_MS = 5 * 60_000L
         private const val NAME_MAX = 40

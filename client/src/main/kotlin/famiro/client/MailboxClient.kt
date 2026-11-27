@@ -2,13 +2,14 @@ package famiro.client
 
 import android.content.Context
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import famiro.core.Mailbox
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -31,8 +32,9 @@ class MailboxClient(private val context: Context) {
             callbackFlow {
                 val registration = ref.addSnapshotListener { snapshot, _ ->
                     if (snapshot == null || !snapshot.exists() || snapshot.metadata.hasPendingWrites()) return@addSnapshotListener
-                    snapshot.reference.delete()
-                    snapshot.getString("env")?.let { trySend(it) }
+                    val text = snapshot.getString("env") ?: return@addSnapshotListener
+                    take(snapshot.reference, text)
+                    trySend(text)
                 }
                 awaitClose { registration.remove() }
             }.mapNotNull(accept).first()
@@ -41,17 +43,19 @@ class MailboxClient(private val context: Context) {
 
     suspend fun read(id: String): String? = doc(id).get().await().takeIf { it.exists() }?.getString("env")
 
-    suspend fun watch(id: String): Flow<String> {
-        val ref = doc(id)
-        return callbackFlow {
-            val registration = ref.addSnapshotListener { snapshot, _ ->
-                if (snapshot == null || !snapshot.exists() || snapshot.metadata.hasPendingWrites()) return@addSnapshotListener
-                snapshot.reference.delete()
-                snapshot.getString("env")?.let { trySend(it) }
-            }
-            awaitClose { registration.remove() }
+    suspend fun withdraw(id: String, text: String): Boolean =
+        try {
+            take(doc(id), text).await()
+        } catch (e: FirebaseException) {
+            false
         }
-    }
+
+    private fun take(ref: DocumentReference, text: String) =
+        ref.firestore.runTransaction { transaction ->
+            val current = transaction.get(ref).getString("env") == text
+            if (current) transaction.delete(ref)
+            current
+        }
 
     private suspend fun doc(id: String) = firestore().collection(Mailbox.COLLECTION).document(id)
 
