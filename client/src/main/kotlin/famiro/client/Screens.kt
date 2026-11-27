@@ -111,10 +111,11 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
             PillButton(
                 text = stringResource(action),
                 color = actionColor,
-                enabled = !state.busy && state.door != DoorState.UNKNOWN,
+                enabled = !state.busy && state.door != DoorState.UNKNOWN && state.paid,
                 onClick = onToggle,
                 modifier = Modifier,
             )
+            Note(state)
         }
         Spacer(Modifier.weight(1.4f))
     }
@@ -206,6 +207,23 @@ private fun StatusLine(state: UiState) {
         fontSize = 15.sp,
         color = if (problem != null) palette.danger else palette.muted,
         modifier = Modifier.height(22.dp),
+    )
+}
+
+@Composable
+private fun Note(state: UiState) {
+    val text = when {
+        !state.paid && state.updatedAt != null -> stringResource(R.string.not_activated)
+        state.update != null -> stringResource(R.string.hub_update)
+        else -> ""
+    }
+    Text(
+        text = text,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        textAlign = TextAlign.Center,
+        color = LocalPalette.current.muted,
+        modifier = Modifier.padding(top = 12.dp).height(40.dp),
     )
 }
 

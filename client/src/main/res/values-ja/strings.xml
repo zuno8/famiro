@@ -21,4 +21,6 @@
     <string name="hub_code">ハブのコード</string>
     <string name="cancel">キャンセル</string>
     <string name="error_code_not_found">コードが見つからないか、期限切れです</string>
+    <string name="not_activated">ハブで施錠・解錠が有効になっていません</string>
+    <string name="hub_update">ハブの更新があります</string>
 </resources>

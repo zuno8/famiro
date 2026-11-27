@@ -26,16 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Problem { CODE_NOT_FOUND, REVOKED, OFFLINE, NOT_SYNCED, APP, NOT_CONFIRMED, BUSY, BAD_CODE, PAIR_FAILED, NETWORK }
-
-data class UiState(
-    val paired: Boolean,
-    val door: DoorState = DoorState.UNKNOWN,
-    val busy: Boolean = false,
-    val problem: Problem? = null,
-    val updatedAt: Long? = null,
-)
-
 class Controller(private val context: Context, private val scope: CoroutineScope) {
     private val store = ClientStore(context)
     private val mailbox = MailboxClient(context)
@@ -114,10 +104,10 @@ class Controller(private val context: Context, private val scope: CoroutineScope
             val reply = try {
                 send(current, op)
             } catch (e: FirebaseException) {
-                return@launch _state.update { apply(it, op, null).copy(problem = Problem.NETWORK) }
+                return@launch _state.update { it.after(null, System.currentTimeMillis()).copy(problem = Problem.NETWORK) }
             }
             if (reply?.error == ErrorCode.REVOKED) return@launch forget()
-            _state.update { apply(it, op, reply) }
+            _state.update { it.after(reply, System.currentTimeMillis()) }
         }
     }
 
@@ -140,33 +130,12 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         }
     }
 
-    private fun apply(state: UiState, op: Op, reply: Reply?): UiState {
-        val problem = if (reply == null) Problem.OFFLINE else reply.error?.let(::problemOf)
-        if (op !in DOOR_OPS) return state.copy(busy = false, problem = problem)
-        val door = reply?.state ?: DoorState.UNKNOWN
-        return state.copy(
-            busy = false,
-            door = door,
-            problem = problem,
-            updatedAt = if (door == DoorState.UNKNOWN) null else System.currentTimeMillis(),
-        )
-    }
-
-    private fun problemOf(code: String): Problem = when (code) {
-        ErrorCode.NOT_SYNCED -> Problem.NOT_SYNCED
-        ErrorCode.APP_UNAVAILABLE -> Problem.APP
-        ErrorCode.NOT_CONFIRMED -> Problem.NOT_CONFIRMED
-        ErrorCode.BUSY -> Problem.BUSY
-        else -> Problem.APP
-    }
-
     private fun deviceName(): String =
         (Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL).take(NAME_MAX)
 
     companion object {
         private const val REPLY_TIMEOUT_MS = 15_000L
         private const val PICKUP_MS = 5_000L
-        private val DOOR_OPS = setOf(Op.STATUS, Op.LOCK, Op.UNLOCK)
         private const val PAIR_TIMEOUT_MS = 5 * 60_000L
         private const val NAME_MAX = 40
     }

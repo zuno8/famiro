@@ -74,4 +74,6 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(project(":ui"))
     implementation(libs.code.scanner)
+
+    testImplementation(kotlin("test-junit"))
 }
