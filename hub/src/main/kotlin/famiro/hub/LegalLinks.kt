@@ -10,17 +10,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
-import java.util.Locale
-
-object Site {
-    private const val BASE = "https://famiro.sugulabs.com"
-
-    private val prefix: String get() = if (Locale.getDefault().language == "ja") "$BASE/ja" else BASE
-
-    val terms: String get() = "$prefix/terms"
-
-    val privacy: String get() = "$prefix/privacy"
-}
+import famiro.ui.Site
 
 @Composable
 fun legalLinks(template: Int, color: Color, linked: Boolean = true): AnnotatedString {
