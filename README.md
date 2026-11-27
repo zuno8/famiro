@@ -11,8 +11,8 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 | `core/` | Kotlin/JVM: crypto, envelopes, pairing, replay guard, the door controller |
 | `hub/` | Android hub app: Accessibility driver for MyEntrance, Firestore mailbox, status and pairing screens |
 | `ui/` | Shared Compose theme, components and icons for both apps |
-| `client/` | Android client app (replaced by `web/`, kept until the web app has run on a real door) |
-| `web/` | Famiro, the client as an installable web app (Preact, bun), plus the site pages (hub, Terms, Privacy) built from `web/content/` |
+| `client/` | Android client app for Google Play (iPhone uses `web/`) |
+| `web/` | Famiro, the client as an installable web app for iPhone (Preact, bun), plus the site pages (hub, Terms, Privacy) built from `web/content/` |
 | `worker/` | License server (Cloudflare Worker): Stripe Checkout and signed licenses for signed-in hub accounts |
 | `cli/` | Command-line client: pair from the hub's QR, then status / lock / unlock |
 | `firestore/` | Security rules for the `famiro` database, with emulator tests |
