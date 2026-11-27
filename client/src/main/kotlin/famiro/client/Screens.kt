@@ -4,8 +4,10 @@ import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +49,7 @@ import famiro.core.DoorState
 import famiro.ui.Dial
 import famiro.ui.LocalPalette
 import famiro.ui.PillButton
+import famiro.ui.Site
 import famiro.ui.TopBar
 import famiro.ui.R as UiR
 import java.util.Date
@@ -157,6 +161,17 @@ private fun PairScreen(state: UiState, onScan: () -> Unit, onCode: (String) -> U
             modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 20.dp),
         )
         Spacer(Modifier.weight(1.4f))
+        Footer()
+    }
+}
+
+@Composable
+private fun Footer() {
+    val uri = LocalUriHandler.current
+    val color = LocalPalette.current.muted
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center) {
+        TextButton(onClick = { uri.openUri(Site.terms) }) { Text(stringResource(R.string.terms), color = color, fontSize = 13.sp) }
+        TextButton(onClick = { uri.openUri(Site.privacy) }) { Text(stringResource(R.string.privacy), color = color, fontSize = 13.sp) }
     }
 }
 

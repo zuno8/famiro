@@ -26,4 +26,6 @@
     <string name="error_code_not_found">Code not found or expired</string>
     <string name="not_activated">Lock and unlock are not activated on the hub</string>
     <string name="hub_update">Hub update available</string>
+    <string name="terms">Terms</string>
+    <string name="privacy">Privacy</string>
 </resources>
