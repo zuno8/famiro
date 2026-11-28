@@ -7,6 +7,8 @@ const pages: { source: string; path: string; lang: 'en' | 'ja'; other?: string }
   { source: 'terms.ja', path: 'ja/terms', lang: 'ja', other: '/terms' },
   { source: 'privacy.en', path: 'privacy', lang: 'en', other: '/ja/privacy' },
   { source: 'privacy.ja', path: 'ja/privacy', lang: 'ja', other: '/privacy' },
+  { source: 'guide.en', path: 'guide', lang: 'en', other: '/ja/guide' },
+  { source: 'guide.ja', path: 'ja/guide', lang: 'ja', other: '/guide' },
 ];
 
 const style = `:root{--bg:#f5f6fa;--text:#12151c;--muted:#6b7280;--accent:#17a673;color-scheme:light}
