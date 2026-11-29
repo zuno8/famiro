@@ -1,8 +1,9 @@
-# famiro protocol v1
+# famiro protocol v2
 
 Clients and the hub never talk directly. They exchange encrypted messages through a Firestore
-mailbox that stores nothing durable: every message is ciphertext, deleted by its reader and
-expired by TTL within minutes. Keys and the allowlist live only on the hub and the phones.
+mailbox: one slot per phone and direction, holding only the latest ciphertext. Keys and the
+allowlist live only on the hub and the phones. The envelope and its crypto are unchanged from v1
+(`"v": 1`); v2 changes the mailbox, freshness and the license.
 
 ## Primitives
 
@@ -54,41 +55,73 @@ Command, client to hub:
 Reply, hub to client:
 
 ```json
-{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "hub": "0.1.0", "update": "0.2.0" }
+{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "until": "2027-06-30", "hub": "0.1.0", "update": "0.2.0", "retry": 30 }
 ```
 
-`paid` (omitted when false) says the hub holds a valid license; an unpaid hub answers `status` but
-refuses `lock` and `unlock` with `not_paid` without touching the door. `hub` is the hub app
-version, `update` a newer released version when the hub knows one. Both sides ignore fields
-they do not know.
+`ts` is the hub clock when it sealed the reply. `paid` (omitted when false) says the hub may lock
+and unlock today; an unpaid hub answers `status` but refuses `lock` and `unlock` with `not_paid`
+without touching the door. `until` is the last day of a free license (omitted for a paid one), so
+the phone shows "Free until" from the reply. `retry` is the seconds the hub will keep answering
+with the same error without opening MyEntrance (see Backoff). `hub` is the hub app version,
+`update` a newer released version when the hub knows one. Both sides ignore fields they do not
+know.
 
 ## Mailbox
 
-One collection, `mailbox` (plus the create-only `stats` above). A document holds only `env` (an envelope as JSON, or a pairing
-request as JSON) and `expireAt` (at most 10 minutes ahead; a Firestore TTL deletes leftovers).
+One collection, `mailbox` (plus the create-only `stats` below).
 
-| Document id | Writer | Reader |
-|---|---|---|
-| `<homeId>_p` | client asking to pair | hub |
-| `<homeId>_c_<clientId>` | client | hub |
-| `<homeId>_r_<clientId>` | hub | client |
-| `<codeId>_o` | hub (pairing offer for a typed code) | client |
+| Document id | Writer | Reader | Fields |
+|---|---|---|---|
+| `<homeId>_c_<clientId>` | client | hub | `env`, `day`, `n` |
+| `<homeId>_r_<clientId>` | hub | client | `env`, `day`, `n` |
+| `<homeId>_p` | client asking to pair | hub | `env`, `expireAt` |
+| `<codeId>_o` | hub (pairing offer for a typed code) | client | `env`, `expireAt` |
 
-The reader deletes a message as soon as it has read it, in a transaction that deletes only if
-the mailbox still holds that message, so a late delete never removes the next one. A phone takes
-back a command no hub has picked up within 5 seconds, the same way, and reports the hub as
-not answering; a command therefore never runs later, for example when another account signs
-in on the hub. A phone waits at most 15 seconds for a reply, and the hub ends every command
-within 12 seconds, reporting the step it stopped at. Rules allow get, set and delete by id
-to any signed-in (anonymous) user and deny listing, so a mailbox is reachable only by someone
-who knows the 128-bit `homeId` from the QR. Anyone who has it can still only drop or delay
-messages: forging or reading one needs the keys.
+**Slots.** `_c_` and `_r_` are one slot per phone and direction. Each message overwrites the slot;
+the apps never delete it, and a phone's slots go when it is removed. `env` is the envelope as
+JSON (at most 2 KB), `day` the UTC date of the write and `n` the writes to that slot that day:
+`n` is the stored `n` + 1 on the same day, or 1 on a new day, and at most 200. A writer keeps its
+last count in memory and reads its own slot once when it does not know it (after a start) or
+when a write is refused, then writes again; if the stored day is ahead of its clock it uses the
+stored day.
 
-## Replay protection
+A command costs 2 writes and 2 reads: the phone writes its `_c_` slot, the hub's listener reads it,
+the hub writes the `_r_` slot, and the phone's listener reads it. The phone keeps one listener on
+its reply slot while the app is open and the hub one per paired phone, so a listener's first
+snapshot (the slot's last message) is paid once per app open, not per command. A phone waits at
+most 15 seconds for a reply, and the hub ends every command within 12 seconds, reporting the step
+it stopped at.
 
-The hub keeps the highest accepted `seq` per client and rejects a command whose `seq` is not
-greater, or whose `ts` is more than 60 s from the hub clock. A client persists its counter and
-starts it at the current time in milliseconds after a reinstall, so it never goes backwards.
+`_p` and `_o` keep `expireAt` (at most 10 minutes ahead; a Firestore TTL deletes leftovers).
+
+Rules deny listing, so a slot is reachable only by someone who knows its id. Anyone who can write
+a slot can still only overwrite or delay messages: forging or reading one needs the keys.
+
+## Freshness and replay
+
+The hub keeps the highest `seq` per client and drops a command whose `seq` is not greater. A
+command with a new `seq` whose `ts` is more than 5 seconds from the hub clock is answered once
+with `stale` and never touches the door, so a hub that comes back online never runs an old
+command, and a command a phone gave up on never runs later.
+
+The phone stamps `ts` in hub time: it keeps the offset between the `ts` of the reply it was
+waiting for and its own clock when that reply arrived, starting from the pairing reply, and
+persists it. After `stale` it takes the new offset from that reply and sends again once with a
+new `seq`. A client persists its counter and starts it at the current time in milliseconds after
+a reinstall, so it never goes backwards.
+
+## Backoff
+
+After `app_unavailable` or `not_synced` the hub answers every command with that error for 30
+seconds without opening MyEntrance, and every reply carries `retry`. The wait doubles each time
+the error repeats, up to 5 minutes; the first success resets it. This spares the lock's battery
+from repeated BLE connects when the hub was moved out of range or MyEntrance is blocked.
+`not_confirmed` keeps its own rule (never tap again, 15 second cooldown) and does not start a
+wait.
+
+The phone honours `retry`: no automatic status until then, Lock and Unlock disabled, the last
+result shown. With no reply at all it stops automatic status for 30 seconds, doubling to 5
+minutes. A manual try is always allowed.
 
 ## Pairing
 
@@ -127,11 +160,15 @@ minutes. A forgotten password is reset by email. There is no other admin secret 
 ## License
 
 A license is `base64url(payload) + "." + base64url(Ed25519 signature over payload)`, payload
-`{ "home": base64url(SHA-256(homeId)), "product": "famiro", "issued": <ms> }`. The client sends it
+`{ "home": base64url(SHA-256(homeId)), "product": "famiro", "state": "paid" | "free", "until": "YYYY-MM-DD", "issued": <ms> }`
+in that field order. `until` is present only for `free`: the last UTC day the license allows
+lock and unlock. A payload without `state` is refused. The client sends it
 with `{ "op": "license", "license": "<token>" }`. The hub checks the signature against the public
-key built into its app (one key per environment), the product and its own home hash, stores it,
-and from then on sets `paid` in every reply. A license for another home or another key is
-refused with `bad_license`.
+key built into its app (one key per environment), the product, its own home hash and, for a
+free license, that today (UTC) is not after `until`; it stores it, and from then on sets `paid`
+(and `until` for a free one) in every reply. The check runs locally on every lock and unlock, so
+a free license ends after its last day without any call. A license for another home or another
+key, or a free one already past its day, is refused with `bad_license`.
 
 ### Getting a license
 
@@ -158,3 +195,4 @@ The server stores nothing: Stripe holds the purchase and the home hash that hold
 | `revoked` | the device was removed on the hub |
 | `bad_license` | the license is missing, malformed, for another home or not signed by our key |
 | `not_paid` | lock or unlock on a hub without a license; the door was not touched |
+| `stale` | the command's `ts` is more than 5 seconds from the hub clock; the door was not touched |
