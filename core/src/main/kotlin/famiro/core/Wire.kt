@@ -76,6 +76,25 @@ data class PairingRequest(val pub: String, val env: Envelope)
 @Serializable
 data class PairingHello(val name: String, val platform: String = Platform.OTHER, val mac: String)
 
+data class SlotCount(val day: String, val n: Int) {
+    fun fields(env: String): Map<String, Any> = mapOf("env" to env, "day" to day, "n" to n)
+
+    companion object {
+        const val DAILY_WRITES = 200
+
+        fun of(day: String?, n: Long?): SlotCount? {
+            if (day == null || n == null) return null
+            return SlotCount(day, n.toInt())
+        }
+
+        fun next(stored: SlotCount?, today: String): SlotCount? {
+            if (stored == null || stored.day < today) return SlotCount(today, 1)
+            if (stored.n >= DAILY_WRITES) return null
+            return SlotCount(stored.day, stored.n + 1)
+        }
+    }
+}
+
 object Mailbox {
     const val COLLECTION = "mailbox"
     const val STATS = "stats"
