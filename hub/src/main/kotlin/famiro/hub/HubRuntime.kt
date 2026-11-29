@@ -43,7 +43,7 @@ class HubRuntime(
     val store = HubStore(context, accountId)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
-    private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
+    private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, clock)
     val account = Account.of(context)
     val activator = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
     val updates = Updates(context, BuildConfig.UPDATE_URL)

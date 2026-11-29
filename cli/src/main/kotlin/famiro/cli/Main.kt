@@ -9,6 +9,7 @@ import famiro.core.ClientSession
 import famiro.core.KeyPair
 import famiro.core.License
 import famiro.core.LicenseClaims
+import famiro.core.LicenseState
 import famiro.core.Mailbox
 import famiro.core.Op
 import famiro.core.PairingCode
@@ -67,7 +68,7 @@ private fun pair(rest: FirestoreRest, stateFile: StateFile, source: String, name
 private fun license(rest: FirestoreRest, stateFile: StateFile, keyFile: File) {
     val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
     val seed = Base64.getMimeDecoder().decode(keyFile.readLines().filterNot { it.startsWith("-----") }.joinToString("")).takeLast(32)
-    val claims = LicenseClaims(License.homeHash(saved.home), License.PRODUCT, System.currentTimeMillis())
+    val claims = LicenseClaims(License.homeHash(saved.home), License.PRODUCT, LicenseState.PAID, issued = System.currentTimeMillis())
     send(rest, stateFile, Op.LICENSE, License.sign(claims, seed.toByteArray()))
 }
 

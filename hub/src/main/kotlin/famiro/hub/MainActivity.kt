@@ -273,7 +273,7 @@ class MainActivity : ComponentActivity() {
         MyEntranceService.runtimes.value?.takeIf { it.accountId == uid }?.let { return it.activator }
         if (standaloneFor != uid) {
             val store = HubStore(applicationContext, uid)
-            val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store)
+            val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, System::currentTimeMillis)
             standalone = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
             standaloneFor = uid
         }

@@ -47,7 +47,7 @@ class VectorsTest {
         "codeMailboxId" to PairingCode.mailboxId(code),
         "homeHash" to License.homeHash(homeId),
         "licenseSeed" to B64.encode(licenseSeed),
-        "license" to License.sign(LicenseClaims("A".repeat(43), License.PRODUCT, 1_763_870_000_000L), licenseSeed),
+        "license" to License.sign(LicenseClaims("A".repeat(43), License.PRODUCT, LicenseState.FREE, "2027-06-30", 1_763_870_000_000L), licenseSeed),
     )
 
     private fun sealedByHub(): Map<String, String> {

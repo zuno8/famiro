@@ -72,6 +72,7 @@ class CommandHandler(
             error = outcome.error,
             ts = clock(),
             paid = licensing?.paid == true,
+            until = licensing?.until,
             hub = version,
             update = update(),
         )

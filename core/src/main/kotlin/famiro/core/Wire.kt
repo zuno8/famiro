@@ -63,6 +63,7 @@ data class Reply(
     val error: String? = null,
     val ts: Long,
     val paid: Boolean = false,
+    val until: String? = null,
     val hub: String? = null,
     val update: String? = null,
 )

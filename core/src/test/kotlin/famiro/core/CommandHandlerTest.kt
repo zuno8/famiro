@@ -21,7 +21,7 @@ class CommandHandlerTest {
     private val admitted = mutableListOf<String>()
     private val signing = Ed25519PrivateKeyParameters(Crypto.random)
     private val licenseStore = object : LicenseStore {
-        override var license: String? = License.sign(LicenseClaims(License.homeHash(homeId), License.PRODUCT, 1L), signing.encoded)
+        override var license: String? = License.sign(LicenseClaims(License.homeHash(homeId), License.PRODUCT, LicenseState.PAID, issued = 1L), signing.encoded)
     }
     private fun TestScope.handler(screen: FakeScreen) = CommandHandler(
         hub = hub,
@@ -33,7 +33,7 @@ class CommandHandlerTest {
         onOutcome = outcomes::add,
         revoked = { removed[it] },
         onAdmitted = admitted::add,
-        licensing = Licensing(signing.generatePublicKey().encoded, homeId, licenseStore),
+        licensing = Licensing(signing.generatePublicKey().encoded, homeId, licenseStore) { currentTime },
         version = "1.2.3",
         update = { "1.3.0" },
     )
@@ -139,7 +139,7 @@ class CommandHandlerTest {
     fun validLicenseMakesRepliesPaid() = runTest {
         licenseStore.license = null
         val hubHandler = handler(FakeScreen(ScreenState.LOCKED))
-        val token = License.sign(LicenseClaims(License.homeHash(homeId), License.PRODUCT, 1L), signing.encoded)
+        val token = License.sign(LicenseClaims(License.homeHash(homeId), License.PRODUCT, LicenseState.PAID, issued = 1L), signing.encoded)
         val installed = reply(hubHandler.handle(command(Op.LICENSE, 1, license = token))!!)
         assertEquals(ResultCode.OK, installed.result)
         assertEquals(true, installed.paid)
@@ -147,10 +147,21 @@ class CommandHandlerTest {
     }
 
     @Test
+    fun freeLicenseRepliesCarryItsEndDate() = runTest {
+        licenseStore.license = License.sign(
+            LicenseClaims(License.homeHash(homeId), License.PRODUCT, LicenseState.FREE, "2027-06-30", 1L),
+            signing.encoded,
+        )
+        val answer = reply(handler(FakeScreen(ScreenState.LOCKED)).handle(command(Op.STATUS, 1))!!)
+        assertEquals(true, answer.paid)
+        assertEquals("2027-06-30", answer.until)
+    }
+
+    @Test
     fun badLicenseIsRefusedAndNotStored() = runTest {
         licenseStore.license = null
         val hubHandler = handler(FakeScreen(ScreenState.LOCKED))
-        val foreign = License.sign(LicenseClaims(License.homeHash("other"), License.PRODUCT, 1L), signing.encoded)
+        val foreign = License.sign(LicenseClaims(License.homeHash("other"), License.PRODUCT, LicenseState.PAID, issued = 1L), signing.encoded)
         val answer = reply(hubHandler.handle(command(Op.LICENSE, 1, license = foreign))!!)
         assertEquals(ErrorCode.BAD_LICENSE, answer.error)
         assertEquals(false, answer.paid)
