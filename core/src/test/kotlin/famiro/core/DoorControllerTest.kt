@@ -20,9 +20,11 @@ class FakeScreen(
 ) : LockScreen {
     var taps = 0
     var dismissals = 0
+    var opens = 0
     private var reads = 0
 
     override suspend fun open(): Boolean {
+        opens++
         delay(openMs)
         return visible
     }

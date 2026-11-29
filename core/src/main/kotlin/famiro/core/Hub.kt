@@ -23,6 +23,8 @@ class CommandHandler(
     private val update: () -> String? = { null },
 ) {
     private val running = Mutex()
+    private val backoff = Backoff(clock)
+    private var backoffError: String? = null
 
     suspend fun handle(envelope: Envelope): Envelope? {
         val clientPublic = allowlist.publicKey(envelope.client) ?: return revokedReply(envelope)
@@ -40,9 +42,14 @@ class CommandHandler(
             return seal(channel, command, Outcome(DoorState.UNKNOWN, ErrorCode.NOT_PAID))
         }
 
+        val held = backoffError?.takeIf { backoff.remainingMs() > 0 }
+        if (held != null) {
+            return seal(channel, command, Outcome(DoorState.UNKNOWN, held))
+        }
+
         val outcome = if (running.tryLock()) {
             try {
-                run(command.op).also(onOutcome)
+                run(command.op).also(::track).also(onOutcome)
             } finally {
                 running.unlock()
             }
@@ -51,6 +58,19 @@ class CommandHandler(
         }
 
         return seal(channel, command, outcome)
+    }
+
+    private fun track(outcome: Outcome) {
+        when (outcome.error) {
+            null -> {
+                backoff.reset()
+                backoffError = null
+            }
+            ErrorCode.APP_UNAVAILABLE, ErrorCode.NOT_SYNCED -> {
+                backoff.fail()
+                backoffError = outcome.error
+            }
+        }
     }
 
     private fun installLicense(command: Command): Outcome {
@@ -73,6 +93,7 @@ class CommandHandler(
             result = if (outcome.error == null) ResultCode.OK else ResultCode.ERROR,
             state = outcome.state,
             error = outcome.error,
+            retry = backoff.remainingSeconds(),
             ts = clock(),
             paid = licensing?.paid == true,
             until = licensing?.until,

@@ -67,6 +67,7 @@ data class Reply(
     val until: String? = null,
     val hub: String? = null,
     val update: String? = null,
+    val retry: Int? = null,
 )
 
 @Serializable

@@ -90,6 +90,50 @@ class CommandHandlerTest {
     }
 
     @Test
+    fun unreachableLockHoldsCommandsWithoutOpeningTheApp() = runTest {
+        val screen = FakeScreen(ScreenState.NOT_SYNCED)
+        val hubHandler = handler(screen)
+        val failed = reply(hubHandler.handle(command(Op.STATUS, 1))!!)
+        assertEquals(ErrorCode.NOT_SYNCED, failed.error)
+        assertEquals(30, failed.retry)
+
+        screen.state = ScreenState.LOCKED
+        advanceTimeBy(10_000)
+        val held = reply(hubHandler.handle(command(Op.UNLOCK, 2))!!)
+        assertEquals(ErrorCode.NOT_SYNCED, held.error)
+        assertEquals(20, held.retry)
+        assertEquals(1, screen.opens)
+        assertEquals(0, screen.taps)
+
+        advanceTimeBy(20_001)
+        val recovered = reply(hubHandler.handle(command(Op.STATUS, 3))!!)
+        assertEquals(DoorState.LOCKED, recovered.state)
+        assertNull(recovered.retry)
+        assertEquals(2, screen.opens)
+    }
+
+    @Test
+    fun repeatedFailureDoublesTheHold() = runTest {
+        val hubHandler = handler(FakeScreen(ScreenState.LOCKED, visible = false))
+        assertEquals(30, reply(hubHandler.handle(command(Op.STATUS, 1))!!).retry)
+        advanceTimeBy(30_001)
+        val again = reply(hubHandler.handle(command(Op.STATUS, 2))!!)
+        assertEquals(ErrorCode.APP_UNAVAILABLE, again.error)
+        assertEquals(60, again.retry)
+    }
+
+    @Test
+    fun otherErrorsDoNotHoldCommands() = runTest {
+        val screen = FakeScreen(ScreenState.LOCKED)
+        val hubHandler = handler(screen)
+        hubHandler.handle(command(Op.UNLOCK, 1))
+        val busy = reply(hubHandler.handle(command(Op.LOCK, 2))!!)
+        assertEquals(ErrorCode.BUSY, busy.error)
+        assertNull(busy.retry)
+        assertEquals(DoorState.UNLOCKED, reply(hubHandler.handle(command(Op.STATUS, 3))!!).state)
+    }
+
+    @Test
     fun unpairedClientIsDropped() = runTest {
         val stranger = Channel.forClient(KeyPair.generate(), homeId, hub.publicKey)
         val screen = FakeScreen(ScreenState.LOCKED)
