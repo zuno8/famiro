@@ -50,6 +50,7 @@ object ErrorCode {
     const val REVOKED = "revoked"
     const val BAD_LICENSE = "bad_license"
     const val NOT_PAID = "not_paid"
+    const val STALE = "stale"
 }
 
 @Serializable

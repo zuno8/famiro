@@ -35,3 +35,14 @@ class ClientSession(keys: KeyPair, val homeId: String, hubPublic: ByteArray) {
         fun nextSeq(last: Long, nowMs: Long): Long = maxOf(last + 1, nowMs)
     }
 }
+
+class HubClock(offsetMs: Long = 0) {
+    var offsetMs: Long = offsetMs
+        private set
+
+    fun now(localMs: Long): Long = localMs + offsetMs
+
+    fun learn(reply: Reply, receivedLocalMs: Long) {
+        offsetMs = reply.ts - receivedLocalMs
+    }
+}

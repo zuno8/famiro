@@ -28,8 +28,11 @@ class CommandHandler(
         val clientPublic = allowlist.publicKey(envelope.client) ?: return revokedReply(envelope)
         val channel = Channel.forHub(hub, homeId, clientPublic)
         val command = decode(channel, envelope) ?: return null
-        if (!replay.admit(envelope.client, command, clock())) return null
-        onAdmitted(envelope.client)
+        when (replay.admit(envelope.client, command, clock())) {
+            Admission.REPLAYED -> return null
+            Admission.STALE -> return seal(channel, command, Outcome(DoorState.UNKNOWN, ErrorCode.STALE))
+            Admission.FRESH -> onAdmitted(envelope.client)
+        }
         if (command.op == Op.LICENSE) {
             return seal(channel, command, installLicense(command))
         }

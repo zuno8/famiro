@@ -38,8 +38,14 @@ class CommandHandlerTest {
         update = { "1.3.0" },
     )
 
-    private fun TestScope.command(op: Op, seq: Long, channel: Channel = clientChannel, license: String? = null): Envelope =
-        channel.seal(Direction.C2H, WireJson.encodeToString(Command.serializer(), Command(op, seq, currentTime, license = license)).toByteArray())
+    private fun TestScope.command(
+        op: Op,
+        seq: Long,
+        channel: Channel = clientChannel,
+        license: String? = null,
+        ts: Long = currentTime,
+    ): Envelope =
+        channel.seal(Direction.C2H, WireJson.encodeToString(Command.serializer(), Command(op, seq, ts, license = license)).toByteArray())
 
     private fun reply(envelope: Envelope): Reply =
         WireJson.decodeFromString(Reply.serializer(), clientChannel.open(envelope, Direction.H2C).decodeToString())
@@ -68,6 +74,19 @@ class CommandHandlerTest {
         assertNull(hubHandler.handle(unlock))
         assertEquals(1, screen.taps)
         assertEquals(listOf(Crypto.clientId(client.publicKey)), admitted)
+    }
+
+    @Test
+    fun staleCommandIsRefusedWithoutTouchingTheDoor() = runTest {
+        advanceTimeBy(60_000)
+        val screen = FakeScreen(ScreenState.LOCKED)
+        val hubHandler = handler(screen)
+        val answer = reply(hubHandler.handle(command(Op.UNLOCK, 1, ts = currentTime - 5_001))!!)
+        assertEquals(ErrorCode.STALE, answer.error)
+        assertEquals(currentTime, answer.ts)
+        assertEquals(0, screen.taps)
+        assertEquals(emptyList(), admitted)
+        assertNull(hubHandler.handle(command(Op.UNLOCK, 1, ts = currentTime - 5_001)))
     }
 
     @Test

@@ -54,4 +54,21 @@ class ClientSessionTest {
         assertEquals(now, ClientSession.nextSeq(5, now))
         assertEquals(now + 1, ClientSession.nextSeq(now, now))
     }
+
+    @Test
+    fun hubClockStampsCommandsInHubTime() = runTest {
+        val hubAhead = 42_000L
+        val local = now - hubAhead
+        val clock = HubClock()
+        val stale = WireJson.decodeFromString(Envelope.serializer(), session.command(Op.STATUS, 1, clock.now(local)))
+        val hubHandler = handler(FakeScreen(ScreenState.LOCKED))
+        val refused = session.reply(WireJson.encodeToString(Envelope.serializer(), hubHandler.handle(stale)!!), 1)!!
+        assertEquals(ErrorCode.STALE, refused.error)
+
+        clock.learn(refused, local)
+        assertEquals(hubAhead, clock.offsetMs)
+        val fresh = WireJson.decodeFromString(Envelope.serializer(), session.command(Op.STATUS, 2, clock.now(local)))
+        val reply = session.reply(WireJson.encodeToString(Envelope.serializer(), hubHandler.handle(fresh)!!), 2)!!
+        assertEquals(DoorState.LOCKED, reply.state)
+    }
 }
