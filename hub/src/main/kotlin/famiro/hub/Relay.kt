@@ -4,12 +4,21 @@ import android.util.Log
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Source
 import famiro.core.Mailbox
+import famiro.core.SlotCount
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Date
 
 class Relay(private val db: FirebaseFirestore, private val homeId: String) {
+    private val counts = mutableMapOf<String, SlotCount?>()
+    private val writing = Mutex()
 
     fun onCommand(clientId: String, handle: (String) -> Unit): ListenerRegistration =
         listen(Mailbox.command(homeId, clientId), handle)
@@ -18,9 +27,16 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
         listen(Mailbox.pairing(homeId), handle)
 
     suspend fun reply(clientId: String, envelope: String) {
-        doc(Mailbox.reply(homeId, clientId))
-            .set(mapOf("env" to envelope, "expireAt" to Timestamp(Date(System.currentTimeMillis() + Mailbox.TTL_MS))))
-            .await()
+        writing.withLock {
+            val ref = doc(Mailbox.reply(homeId, clientId))
+            val known = if (counts.containsKey(ref.id)) counts[ref.id] else stored(ref)
+            try {
+                write(ref, envelope, known)
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+                write(ref, envelope, stored(ref))
+            }
+        }
     }
 
     suspend fun offer(id: String, sealed: String) {
@@ -32,14 +48,33 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
     }
 
     suspend fun clear(clientId: String) {
-        doc(Mailbox.command(homeId, clientId)).delete().await()
-        doc(Mailbox.reply(homeId, clientId)).delete().await()
+        writing.withLock {
+            doc(Mailbox.command(homeId, clientId)).delete().await()
+            doc(Mailbox.reply(homeId, clientId)).delete().await()
+            counts.remove(Mailbox.reply(homeId, clientId))
+        }
     }
 
     suspend fun stat(home: String, platform: String) {
-        val day = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()
-        db.collection(Mailbox.STATS).document().set(mapOf("home" to home, "platform" to platform, "day" to day)).await()
+        db.collection(Mailbox.STATS).document().set(mapOf("home" to home, "platform" to platform, "day" to today())).await()
     }
+
+    private suspend fun write(ref: DocumentReference, envelope: String, last: SlotCount?) {
+        val next = SlotCount.next(last, today())
+        if (next == null) {
+            Log.w(TAG, "daily write limit reached for ${ref.id}")
+            return
+        }
+        ref.set(next.fields(envelope)).await()
+        counts[ref.id] = next
+    }
+
+    private suspend fun stored(ref: DocumentReference): SlotCount? {
+        val snapshot = ref.get(Source.SERVER).await()
+        return SlotCount.of(snapshot.getString("day"), snapshot.getLong("n")).also { counts[ref.id] = it }
+    }
+
+    private fun today(): String = LocalDate.now(ZoneOffset.UTC).toString()
 
     private fun listen(id: String, handle: (String) -> Unit): ListenerRegistration =
         doc(id).addSnapshotListener { snapshot, error ->
@@ -48,17 +83,8 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
                 return@addSnapshotListener
             }
             if (snapshot == null || !snapshot.exists() || snapshot.metadata.hasPendingWrites()) return@addSnapshotListener
-            val envelope = snapshot.getString("env") ?: return@addSnapshotListener
-            consume(snapshot.reference, envelope)
-            handle(envelope)
+            handle(snapshot.getString("env") ?: return@addSnapshotListener)
         }
-
-    private fun consume(ref: DocumentReference, envelope: String) {
-        db.runTransaction { transaction ->
-            if (transaction.get(ref).getString("env") == envelope) transaction.delete(ref)
-            null
-        }.addOnFailureListener { Log.w(TAG, "consume ${ref.id} failed", it) }
-    }
 
     private fun doc(id: String) = db.collection(Mailbox.COLLECTION).document(id)
 
