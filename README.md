@@ -69,7 +69,7 @@ CLI:
 
 ```sh
 ./gradlew :cli:installDist
-export FAMIRO_PROJECT=<project> FAMIRO_DATABASE=<database id> FAMIRO_API_KEY=<firebase api key>
+export FAMIRO_PROJECT=<project> FAMIRO_DATABASE=<database id> FAMIRO_API_KEY=<firebase api key> FAMIRO_API=<famiro-api base>
 cli/build/install/famiro/bin/famiro pair <qr.png | famiro://pair?...> "<device name>"
 cli/build/install/famiro/bin/famiro status
 ```

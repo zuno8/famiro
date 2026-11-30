@@ -14,7 +14,6 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.time.Instant
 
 class RestException(message: String) : Exception(message)
 
@@ -24,13 +23,17 @@ class FirestoreRest(project: String, private val apiKey: String, database: Strin
     private val http = HttpClient.newHttpClient()
     private val base = "https://firestore.googleapis.com/v1/projects/$project/databases/$database/documents/${Mailbox.COLLECTION}"
 
-    fun signUp(): Session {
-        val request = HttpRequest.newBuilder(URI("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$apiKey"))
+    fun signIn(uid: String, customToken: String): Session {
+        val payload = buildJsonObject {
+            put("token", customToken)
+            put("returnSecureToken", true)
+        }
+        val request = HttpRequest.newBuilder(URI("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=$apiKey"))
             .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString("""{"returnSecureToken":true}"""))
+            .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
             .build()
         val body = json(send(request))
-        return Session(body.str("localId"), body.str("idToken"), body.str("refreshToken"))
+        return Session(uid, body.str("idToken"), body.str("refreshToken"))
     }
 
     fun refresh(uid: String, refreshToken: String): Session {
@@ -41,22 +44,6 @@ class FirestoreRest(project: String, private val apiKey: String, database: Strin
         val body = json(send(request))
         if (body.str("user_id") != uid) throw RestException("token belongs to another user")
         return Session(uid, body.str("id_token"), body.str("refresh_token"))
-    }
-
-    fun put(session: Session, id: String, envelope: String) {
-        val doc = buildJsonObject {
-            putJsonObject("fields") {
-                putJsonObject("env") { put("stringValue", envelope) }
-                putJsonObject("expireAt") {
-                    put("timestampValue", Instant.now().plusMillis(Mailbox.TTL_MS).toString())
-                }
-            }
-        }
-        val request = authed(session, id)
-            .header("Content-Type", "application/json")
-            .method("PATCH", HttpRequest.BodyPublishers.ofString(doc.toString()))
-            .build()
-        send(request)
     }
 
     fun read(session: Session, id: String): String? {
