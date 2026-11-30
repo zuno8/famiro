@@ -138,4 +138,13 @@ class LicenseTest {
         assertFalse(licensing.install(License.sign(free, signing.encoded)))
         assertNull(store.license)
     }
+
+    @Test
+    fun freePeriodShowsSlashesAndWarnsInItsLast30Days() {
+        assertEquals("2027/06/30", FreePeriod.display("2027-06-30"))
+        assertFalse(FreePeriod.endingSoon("2027-06-30", LocalDate.parse("2027-05-30")))
+        assertTrue(FreePeriod.endingSoon("2027-06-30", LocalDate.parse("2027-05-31")))
+        assertTrue(FreePeriod.endingSoon("2027-06-30", LocalDate.parse("2027-06-30")))
+        assertFalse(FreePeriod.endingSoon("June", LocalDate.parse("2027-06-30")))
+    }
 }

@@ -38,6 +38,18 @@ data class LicenseClaims(
     }
 }
 
+object FreePeriod {
+    const val WARNING_DAYS = 30L
+
+    fun display(until: String): String = until.replace('-', '/')
+
+    fun endingSoon(until: String, today: LocalDate): Boolean = try {
+        !today.plusDays(WARNING_DAYS).isBefore(LocalDate.parse(until))
+    } catch (e: DateTimeParseException) {
+        false
+    }
+}
+
 interface LicenseStore {
     var license: String?
 }
