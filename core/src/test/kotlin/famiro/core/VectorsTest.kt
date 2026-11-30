@@ -22,7 +22,7 @@ class VectorsTest {
     private val command = """{"op":"unlock","seq":42,"ts":1763870000000}"""
     private val aad = "famiro/1|$homeId|$clientId|c2h"
     private val code = "ABCDE12345"
-    private val offer = PairingOffer(homeId, hub.publicKey, secret)
+    private val offer = PairingOffer(homeId, hub.publicKey, secret, B64.encode(ByteArray(16) { 0x66 }))
     private val licenseSeed = ByteArray(32) { 0x01 }
 
     private fun deterministic(): Map<String, String> = mapOf(

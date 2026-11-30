@@ -7,6 +7,7 @@ export interface PairingOffer {
   homeId: string;
   hubPublic: Uint8Array;
   secret: Uint8Array;
+  pass: string;
 }
 
 export const NAME_MAX = 40;
@@ -23,16 +24,17 @@ export function parseOffer(uri: string): PairingOffer | null {
   const home = params.get('h');
   const hub = params.get('k');
   const secret = params.get('s');
-  if (!home || !hub || !secret) return null;
+  const pass = params.get('p');
+  if (!home || !hub || !secret || !pass) return null;
   try {
-    return { homeId: home, hubPublic: decode(hub), secret: decode(secret) };
+    return { homeId: home, hubPublic: decode(hub), secret: decode(secret), pass };
   } catch {
     return null;
   }
 }
 
 export const offerUri = (offer: PairingOffer): string =>
-  `famiro://pair?h=${offer.homeId}&k=${encode(offer.hubPublic)}&s=${encode(offer.secret)}`;
+  `famiro://pair?h=${offer.homeId}&k=${encode(offer.hubPublic)}&s=${encode(offer.secret)}&p=${offer.pass}`;
 
 export function pairingRequest(offer: PairingOffer, client: KeyPair, name: string, platform: Platform): string {
   const pub = encode(client.publicKey);

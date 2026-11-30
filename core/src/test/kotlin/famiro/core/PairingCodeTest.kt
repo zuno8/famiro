@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PairingCodeTest {
-    private val offer = PairingOffer(B64.encode(Crypto.randomBytes(16)), KeyPair.generate().publicKey, Crypto.randomBytes(16))
+    private val offer = PairingOffer(B64.encode(Crypto.randomBytes(16)), KeyPair.generate().publicKey, Crypto.randomBytes(16), "pass")
 
     @Test
     fun codesAreTenCharactersFromTheAlphabet() {

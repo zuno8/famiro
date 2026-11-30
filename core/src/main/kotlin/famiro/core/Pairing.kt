@@ -3,8 +3,8 @@ package famiro.core
 import kotlinx.serialization.SerializationException
 import java.net.URI
 
-class PairingOffer(val homeId: String, val hubPublic: ByteArray, val secret: ByteArray) {
-    fun toUri(): String = "famiro://pair?h=$homeId&k=${B64.encode(hubPublic)}&s=${B64.encode(secret)}"
+class PairingOffer(val homeId: String, val hubPublic: ByteArray, val secret: ByteArray, val pass: String) {
+    fun toUri(): String = "famiro://pair?h=$homeId&k=${B64.encode(hubPublic)}&s=${B64.encode(secret)}&p=$pass"
 
     companion object {
         fun parse(uri: String): PairingOffer? {
@@ -16,7 +16,8 @@ class PairingOffer(val homeId: String, val hubPublic: ByteArray, val secret: Byt
             val home = params["h"] ?: return null
             val hub = params["k"] ?: return null
             val secret = params["s"] ?: return null
-            return runCatching { PairingOffer(home, B64.decode(hub), B64.decode(secret)) }.getOrNull()
+            val pass = params["p"] ?: return null
+            return runCatching { PairingOffer(home, B64.decode(hub), B64.decode(secret), pass) }.getOrNull()
         }
     }
 }
@@ -77,11 +78,11 @@ class PairingWindow(
     private var secret: ByteArray? = null
     private var expiresAt = 0L
 
-    fun open(): PairingOffer {
+    fun open(pass: String): PairingOffer {
         val fresh = Crypto.randomBytes(Pairing.SECRET_BYTES)
         secret = fresh
         expiresAt = clock() + ttlMs
-        return PairingOffer(homeId, hub.publicKey, fresh)
+        return PairingOffer(homeId, hub.publicKey, fresh, pass)
     }
 
     fun check(candidate: PairingCandidate): Boolean {

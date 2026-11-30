@@ -15,13 +15,13 @@
     "pairName": "Phone",
     "pairPlatform": "ios",
     "pairMac": "d9_XVbo46v9vnrRnTAxzOJqCfc6JVrYJYl_txAL5AOs",
-    "offerUri": "famiro://pair?h=MzMzMzMzMzMzMzMzMzMzMw&k=D6poTtKIZ7l_Smot7l34zpdOdrcBjj8iocTPJnhXDyA&s=VVVVVVVVVVVVVVVVVVVVVQ",
+    "offerUri": "famiro://pair?h=MzMzMzMzMzMzMzMzMzMzMw&k=D6poTtKIZ7l_Smot7l34zpdOdrcBjj8iocTPJnhXDyA&s=VVVVVVVVVVVVVVVVVVVVVQ&p=ZmZmZmZmZmZmZmZmZmZmZg",
     "code": "ABCDE12345",
     "codeMailboxId": "TUc3Wa0QPuXHO49QhoN3rA_o",
     "homeHash": "6kdf94HtSCLIFfW0eT_GPpGQaSE8G39L6mn73DSEodQ",
     "licenseSeed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
     "license": "eyJob21lIjoiQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQSIsInByb2R1Y3QiOiJmYW1pcm8iLCJzdGF0ZSI6ImZyZWUiLCJ1bnRpbCI6IjIwMjctMDYtMzAiLCJpc3N1ZWQiOjE3NjM4NzAwMDAwMDB9.TLPwMJ_snTKRmyTH8F1dE28K8ZKWh0LLYvmO-kWLC_h_6QQhype5HXoSCgTkC2bhneuBIHviBMQ_rnDLKtfLBg",
-    "codeOffer": "5F0XRXMm26ICdqNj.IqRZlpVjCVNnBeWQUvwkX2MTliN71NMmemyo-G2c9XRSe46zhMH7X_IZluKLXjgon5YRjnlKeRw4RezL9i1KaEVmvuEz_btyXfs8Miob019I2e1c7HmUo93b4Nz7HTmDurY6eWwVZNmczfiiXpbF6Z5hncLzf80ZQ3HFrrM",
-    "reply": "{\"v\":1,\"home\":\"MzMzMzMzMzMzMzMzMzMzMw\",\"client\":\"0Zvz8IJ4LIe3g_5xNGmK7w\",\"dir\":\"h2c\",\"n\":\"bPzF6eiFDP-rglBK\",\"ct\":\"Phfukj6MaJtKlsruPzJa4NV8JR7R2V1P8THo-dFGx2S9iDIw0gJUZ7Y-1i3uYVscwIcSA_tPqep9dC0JvJGhAZHL2T-kiJBNL18qNF1lF8eUG5kkHfovUdWJEUjYQxk-qIwy9hFF\"}",
+    "codeOffer": "Rj1VxfGe-Ub__2zw.QRPSCQPs2NRv-rZHkOVQFBBf2AmWG1jxV_IAEqRe41vne25b3QOwWWrhQ9YNeTklhmvGN0es0Ia-EUqqSyWhwCA4P-4cN7h_o_q-GW6ODnjj4igJCymt8Kni6c0MKG3ZV-DvqiufcyWMmq-wCWMbhhNKIYGuVT5FQs3JHOMSt6G1_FMoOoJn-ehkbM3c5PJhDpwJ8klc",
+    "reply": "{\"v\":1,\"home\":\"MzMzMzMzMzMzMzMzMzMzMw\",\"client\":\"0Zvz8IJ4LIe3g_5xNGmK7w\",\"dir\":\"h2c\",\"n\":\"LmpzCbjJ-g7ldKQY\",\"ct\":\"ozmdZusFFFs2moBZ3w7WIF7CivnoHMaZ0oX4z0V1tf5Pq_FBRiJ47hGdC7N5LGmR3KTXcrZbG4KbYV-R5ZIW3mRbXsmbetkzn_VX4QmEqK8EYfjm6W_EUqwsbq_SvJH0D7xeD4xS\"}",
     "replyPlain": "{\"seq\":42,\"result\":\"ok\",\"state\":\"locked\",\"ts\":1763870003000,\"paid\":true,\"hub\":\"0.2.0\"}"
 }

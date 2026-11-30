@@ -77,6 +77,7 @@ describe('pairing request', () => {
   it('refuses foreign links', () => {
     expect(parseOffer('https://pair?h=a&k=b&s=c')).toBeNull();
     expect(parseOffer('famiro://pair?h=a')).toBeNull();
+    expect(parseOffer('famiro://pair?h=a&k=b&s=c')).toBeNull();
     expect(parseOffer('famiro://pair?h=a&k=!!&s=c')).toBeNull();
   });
 });
