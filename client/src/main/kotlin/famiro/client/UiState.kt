@@ -13,7 +13,9 @@ data class UiState(
     val problem: Problem? = null,
     val updatedAt: Long? = null,
     val paid: Boolean = false,
+    val until: String? = null,
     val update: String? = null,
+    val held: Boolean = false,
 )
 
 fun UiState.after(reply: Reply?, now: Long): UiState {
@@ -22,6 +24,7 @@ fun UiState.after(reply: Reply?, now: Long): UiState {
         busy = false,
         problem = if (reply == null) Problem.OFFLINE else reply.error?.takeUnless { refused }?.let(::problemOf),
         paid = reply?.paid ?: paid,
+        until = if (reply == null) until else reply.until,
         update = if (reply == null) update else reply.update,
     )
     if (refused) return base

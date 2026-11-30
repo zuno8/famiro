@@ -32,6 +32,12 @@ class ClientStore(context: Context) {
         KeyVault.forget()
     }
 
+    fun offset(): Long = prefs.getLong(KEY_OFFSET, 0)
+
+    fun saveOffset(ms: Long) {
+        prefs.edit().putLong(KEY_OFFSET, ms).apply()
+    }
+
     @Synchronized
     fun nextSeq(): Long {
         val seq = ClientSession.nextSeq(prefs.getLong(KEY_SEQ, 0), System.currentTimeMillis())
@@ -44,5 +50,6 @@ class ClientStore(context: Context) {
         private const val KEY_HUB = "hub"
         private const val KEY_PRIVATE = "private"
         private const val KEY_SEQ = "seq"
+        private const val KEY_OFFSET = "offset"
     }
 }

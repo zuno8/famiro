@@ -4,9 +4,11 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import com.google.firebase.FirebaseException
+import famiro.core.Backoff
 import famiro.core.ClientSession
 import famiro.core.DoorState
 import famiro.core.ErrorCode
+import famiro.core.HubClock
 import famiro.core.KeyPair
 import famiro.core.Mailbox
 import famiro.core.Op
@@ -16,25 +18,56 @@ import famiro.core.Platform
 import famiro.core.Reply
 import famiro.core.ResultCode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 class Controller(private val context: Context, private val scope: CoroutineScope) {
     private val store = ClientStore(context)
-    private val mailbox = MailboxClient(context)
+    private val clock = HubClock(store.offset())
+    private val mailbox = MailboxClient(context) { clock.now(System.currentTimeMillis()) }
     private var paired: Paired? = store.paired()
+    private val replies = MutableSharedFlow<String>(extraBufferCapacity = REPLY_BUFFER)
+    private var listening: Job? = null
+    private val silence = Backoff(System::currentTimeMillis)
+    private var hold: Job? = null
 
     private val _state = MutableStateFlow(UiState(paired = paired != null))
     val state: StateFlow<UiState> = _state
 
+    fun start() {
+        val current = paired ?: return
+        if (listening?.isActive == true) return
+        listening = scope.launch {
+            try {
+                mailbox.listen(current.session().replyId).collect { replies.emit(it) }
+            } catch (e: FirebaseException) {
+                listening = null
+            }
+        }
+    }
+
+    fun stop() {
+        listening?.cancel()
+        listening = null
+    }
+
     fun refresh() = run(Op.STATUS)
+
+    fun autoRefresh() {
+        if (silence.remainingMs() > 0 || _state.value.held) return
+        refresh()
+    }
 
     fun toggle() {
         when (_state.value.door) {
@@ -74,7 +107,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
             val ack = try {
                 withTimeoutOrNull(PAIR_TIMEOUT_MS) {
                     mailbox.put(Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, deviceName(), Platform.ANDROID))
-                    mailbox.await(session.replyId, PAIR_TIMEOUT_MS) { session.reply(it, 0) }
+                    mailbox.listen(session.replyId).mapNotNull { session.reply(it, 0) }.first()
                 }
             } catch (e: FirebaseException) {
                 return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
@@ -84,13 +117,16 @@ class Controller(private val context: Context, private val scope: CoroutineScope
             }
             val fresh = Paired(offer.homeId, offer.hubPublic, keys)
             store.save(fresh)
+            learn(ack)
             paired = fresh
             _state.value = UiState(paired = true)
+            start()
             refresh()
         }
     }
 
     private fun forget() {
+        stop()
         store.forget()
         paired = null
         _state.value = UiState(paired = false, problem = Problem.REVOKED)
@@ -100,34 +136,53 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         val current = paired ?: return
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, problem = null) }
+        start()
         scope.launch {
             val reply = try {
                 send(current, op)
             } catch (e: FirebaseException) {
+                silence.fail()
                 return@launch _state.update { it.after(null, System.currentTimeMillis()).copy(problem = Problem.NETWORK) }
             }
             if (reply?.error == ErrorCode.REVOKED) return@launch forget()
+            if (reply == null) silence.fail() else silence.reset()
+            holdFor(reply?.retry)
             _state.update { it.after(reply, System.currentTimeMillis()) }
         }
     }
 
-    private suspend fun send(current: Paired, op: Op): Reply? = coroutineScope {
+    private fun holdFor(seconds: Int?) {
+        hold?.cancel()
+        if (seconds == null) return _state.update { it.copy(held = false) }
+        _state.update { it.copy(held = true) }
+        hold = scope.launch {
+            delay(seconds * 1_000L)
+            _state.update { it.copy(held = false) }
+        }
+    }
+
+    private suspend fun send(current: Paired, op: Op): Reply? {
+        val first = exchange(current, op)
+        if (first?.error != ErrorCode.STALE) return first
+        return exchange(current, op)
+    }
+
+    private suspend fun exchange(current: Paired, op: Op): Reply? = coroutineScope {
         val session = current.session()
         val seq = store.nextSeq()
-        val command = session.command(op, seq, System.currentTimeMillis())
-        mailbox.put(session.commandId, command)
-        val reply = async { mailbox.await(session.replyId, REPLY_TIMEOUT_MS) { session.reply(it, seq) } }
-        val unclaimed = async {
-            delay(PICKUP_MS)
-            mailbox.withdraw(session.commandId, command)
+        val reply = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(REPLY_TIMEOUT_MS) { replies.mapNotNull { session.reply(it, seq) }.first() }
         }
-        select {
-            reply.onAwait { it }
-            unclaimed.onAwait { taken -> if (taken) null else reply.await() }
-        }.also {
+        if (!mailbox.send(session.commandId, session.command(op, seq, clock.now(System.currentTimeMillis())))) {
             reply.cancel()
-            unclaimed.cancel()
+            return@coroutineScope null
         }
+        reply.await()?.also(::learn)
+    }
+
+    private fun learn(reply: Reply) {
+        clock.learn(reply, System.currentTimeMillis())
+        store.saveOffset(clock.offsetMs)
     }
 
     private fun deviceName(): String =
@@ -135,7 +190,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
 
     companion object {
         private const val REPLY_TIMEOUT_MS = 15_000L
-        private const val PICKUP_MS = 5_000L
+        private const val REPLY_BUFFER = 8
         private const val PAIR_TIMEOUT_MS = 5 * 60_000L
         private const val NAME_MAX = 40
     }

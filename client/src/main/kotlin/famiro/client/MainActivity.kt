@@ -38,9 +38,19 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        controller.start()
+    }
+
     override fun onResume() {
         super.onResume()
-        controller.refresh()
+        controller.autoRefresh()
+    }
+
+    override fun onStop() {
+        controller.stop()
+        super.onStop()
     }
 
     private fun handle(intent: Intent?) {

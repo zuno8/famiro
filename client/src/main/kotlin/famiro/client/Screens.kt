@@ -46,6 +46,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
+import famiro.core.FreePeriod
+import famiro.ui.FreeLine
+import java.time.LocalDate
+import java.time.ZoneOffset
 import famiro.ui.Dial
 import famiro.ui.LocalPalette
 import famiro.ui.PillButton
@@ -115,7 +119,7 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
             PillButton(
                 text = stringResource(action),
                 color = actionColor,
-                enabled = !state.busy && state.door != DoorState.UNKNOWN && state.paid,
+                enabled = !state.busy && !state.held && state.door != DoorState.UNKNOWN && state.paid,
                 onClick = onToggle,
                 modifier = Modifier,
             )
@@ -227,19 +231,27 @@ private fun StatusLine(state: UiState) {
 
 @Composable
 private fun Note(state: UiState) {
+    val until = state.until?.takeIf { state.paid }
     val text = when {
         !state.paid && state.updatedAt != null -> stringResource(R.string.not_activated)
         state.update != null -> stringResource(R.string.hub_update)
         else -> ""
     }
-    Text(
-        text = text,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        textAlign = TextAlign.Center,
-        color = LocalPalette.current.muted,
-        modifier = Modifier.padding(top = 12.dp).height(40.dp),
-    )
+    Column(Modifier.padding(top = 12.dp).height(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (until != null) {
+            FreeLine(
+                text = stringResource(R.string.free_until, FreePeriod.display(until)),
+                ending = FreePeriod.endingSoon(until, LocalDate.now(ZoneOffset.UTC)),
+            )
+        }
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center,
+            color = LocalPalette.current.muted,
+        )
+    }
 }
 
 @Composable

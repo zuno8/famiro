@@ -22,6 +22,7 @@
     <string name="cancel">キャンセル</string>
     <string name="error_code_not_found">コードが見つからないか、期限切れです</string>
     <string name="not_activated">ハブで施錠・解錠が有効になっていません</string>
+    <string name="free_until">%1$s まで無料</string>
     <string name="hub_update">ハブの更新があります</string>
     <string name="terms">利用規約</string>
     <string name="privacy">プライバシー</string>

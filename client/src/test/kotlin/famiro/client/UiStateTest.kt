@@ -14,8 +14,17 @@ class UiStateTest {
     private val now = 1_000L
     private val shown = UiState(paired = true, door = DoorState.LOCKED, busy = true, updatedAt = 500L, paid = true, update = "1.2.0")
 
-    private fun reply(state: DoorState, error: String? = null, paid: Boolean = true, update: String? = null) =
-        Reply(seq = 1, result = if (error == null) ResultCode.OK else ResultCode.ERROR, state = state, error = error, ts = now, paid = paid, update = update)
+    private fun reply(state: DoorState, error: String? = null, paid: Boolean = true, update: String? = null, until: String? = null) =
+        Reply(
+            seq = 1,
+            result = if (error == null) ResultCode.OK else ResultCode.ERROR,
+            state = state,
+            error = error,
+            ts = now,
+            paid = paid,
+            until = until,
+            update = update,
+        )
 
     @Test
     fun okReplyShowsItsStateAndTime() {
@@ -71,5 +80,13 @@ class UiStateTest {
         assertEquals(DoorState.LOCKED, next.door)
         assertFalse(next.paid)
         assertEquals("2.0.0", next.update)
+    }
+
+    @Test
+    fun freeReplyCarriesItsEndDateAndAPaidOneClearsIt() {
+        val free = shown.after(reply(DoorState.LOCKED, until = "2027-06-30"), now)
+        assertEquals("2027-06-30", free.until)
+        assertEquals("2027-06-30", free.after(null, now).until)
+        assertNull(free.after(reply(DoorState.LOCKED), now).until)
     }
 }
