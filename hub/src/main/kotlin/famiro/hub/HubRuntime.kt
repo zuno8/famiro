@@ -8,6 +8,7 @@ import famiro.core.B64
 import famiro.core.CommandHandler
 import famiro.core.DoorController
 import famiro.core.Envelope
+import famiro.core.FamiroApi
 import famiro.core.Licensing
 import famiro.core.Outcome
 import famiro.core.PairedClient
@@ -45,7 +46,9 @@ class HubRuntime(
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
     private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, clock)
     val account = Account.of(context)
-    val activator = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
+    private val api = FamiroApi(BuildConfig.LICENSE_SERVER)
+    private val homeHash = License.homeHash(store.homeId)
+    val activator = Activator(account, api, licensing, store, homeHash)
     val updates = Updates(context, BuildConfig.UPDATE_URL)
     private val handler = CommandHandler(
         store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey,
@@ -63,21 +66,34 @@ class HubRuntime(
     private val _online = MutableStateFlow(false)
     val online: StateFlow<Boolean> = _online
 
+    private val _registered = MutableStateFlow(store.registered)
+    val registered: StateFlow<Boolean> = _registered
+
     fun start() {
         scope.launch {
-            try {
+            while (relay == null) {
                 connect()
-            } catch (e: Exception) {
-                Log.e(TAG, "relay start failed", e)
+                if (relay == null) delay(CONNECT_RETRY_MS)
             }
         }
         scope.launch {
             while (true) {
                 updates.check()
-                if (account.state.value.verified) activator.sync(move = false)
+                if (account.state.value.verified && activator.dailyCheck) activator.sync(move = false)
                 delay(DAILY_MS)
             }
         }
+    }
+
+    /** Registers the hub with famiro-api, which gives the owner's account its relay sign-in, then connects. */
+    suspend fun register(turnstile: String): Boolean {
+        val token = account.token() ?: return false
+        val answer = api.registerHub(token, homeHash, turnstile)
+        if (answer?.ok != true) return false
+        store.registered = true
+        _registered.value = true
+        connect()
+        return true
     }
 
     fun stop() {
@@ -88,28 +104,20 @@ class HubRuntime(
         scope.cancel()
     }
 
-    private var offerId: String? = null
-
-    fun openPairing(): Pair<String, String> {
-        val offer = window.open()
+    /** Opens pairing with a one-time pass from famiro-api; the QR and the typed code both carry it. */
+    suspend fun openPairing(): Pair<String, String>? {
+        val token = account.token() ?: return null
+        val pass = api.grant(token)?.takeIf { it.ok }?.string("pass") ?: return null
+        val offer = window.open(pass)
         val code = PairingCode.generate()
-        withdrawOffer()
-        val id = PairingCode.mailboxId(code)
-        offerId = id
-        scope.launch { relay?.offer(id, PairingCode.seal(offer, code)) }
+        val published = api.publishOffer(token, PairingCode.id(code), PairingCode.seal(offer, code))
+        if (published?.ok != true) return null
         return offer.toUri() to PairingCode.display(code)
     }
 
     fun closePairing() {
         window.close()
         _pending.value = null
-        withdrawOffer()
-    }
-
-    private fun withdrawOffer() {
-        val id = offerId ?: return
-        offerId = null
-        scope.launch { relay?.withdraw(id) }
     }
 
     fun confirm(pairing: PendingPairing, name: String): PairedClient {
@@ -117,14 +125,21 @@ class HubRuntime(
         return admit(pairing.candidate, name)
     }
 
+    /** A request the owner turned down still added the phone to the hub's sign-in on the server; take it off. */
+    fun reject(pairing: PendingPairing) {
+        closePairing()
+        val clientId = pairing.candidate.toClient().clientId
+        scope.launch { account.token()?.let { api.revoke(it, store.homeId, clientId) } }
+    }
+
     private fun admit(candidate: PairingCandidate, name: String): PairedClient {
         val client = candidate.toClient().let { PairedClient(it.clientId, it.publicKey, name, platform = it.platform) }
         store.addClient(client)
-        val relay = relay ?: return client
-        listenTo(relay, client.clientId)
         scope.launch {
+            account.token()
+            val relay = relay ?: return@launch
+            listenTo(relay, client.clientId)
             relay.reply(client.clientId, encode(pairingAck(store.keyPair, store.homeId, client, clock())))
-            relay.stat(License.homeHash(store.homeId), candidate.platform)
         }
         return client
     }
@@ -135,15 +150,25 @@ class HubRuntime(
 
     fun revoke(client: PairedClient) {
         store.removeClient(client.clientId)
-        scope.launch { relay?.clear(client.clientId) }
+        listeners.remove(client.clientId)?.remove()
+        scope.launch {
+            val token = account.token() ?: return@launch
+            if (api.revoke(token, store.homeId, client.clientId)?.ok == true) account.token()
+        }
     }
 
     private suspend fun connect() {
-        account.ensureSignedIn()
+        if (relay != null || !store.registered || !account.state.value.verified) return
+        try {
+            account.token() ?: return
+        } catch (e: AccountException) {
+            Log.w(TAG, "relay sign-in failed", e)
+            return
+        }
         val relay = Relay(FirebaseFirestore.getInstance(Firebase.app(context), BuildConfig.FIRESTORE_DATABASE), store.homeId)
         this.relay = relay
         listeners[PAIRING] = relay.onPairing(::onPairing)
-        (store.clients() + store.revoked()).forEach { listenTo(relay, it.clientId) }
+        store.clients().forEach { listenTo(relay, it.clientId) }
         _online.value = true
         Log.i(TAG, "relay online")
     }
@@ -188,6 +213,7 @@ class HubRuntime(
     companion object {
         private const val TAG = "famiro"
         private const val DAILY_MS = 24 * 60 * 60_000L
+        private const val CONNECT_RETRY_MS = 30_000L
         private const val PAIRING = "pairing"
     }
 }

@@ -71,6 +71,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
+import famiro.core.FreePeriod
+import famiro.ui.FreeLine
+import java.time.LocalDate
+import java.time.ZoneOffset
 import famiro.core.ErrorCode
 import famiro.core.PairedClient
 import famiro.ui.FamiroDialog
@@ -331,6 +335,7 @@ fun HubHome(
     onBattery: () -> Unit,
     onScreenLock: () -> Unit,
     paid: Boolean,
+    until: String?,
     update: String?,
     onUpdate: () -> Unit,
 ) {
@@ -340,6 +345,15 @@ fun HubHome(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
             DoorStrip(door)
+            val free = until?.takeIf { paid }
+            Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
+                if (free != null) {
+                    FreeLine(
+                        text = stringResource(R.string.free_until, FreePeriod.display(free)),
+                        ending = FreePeriod.endingSoon(free, LocalDate.now(ZoneOffset.UTC)),
+                    )
+                }
+            }
             Spacer(Modifier.height(16.dp))
             DevicesCard(deviceCount, checks.ready, devices, onToggle = onDevices)
             SectionTitle(stringResource(R.string.status))

@@ -1,7 +1,6 @@
 package famiro.hub
 
 import android.util.Log
-import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
@@ -14,7 +13,6 @@ import famiro.core.SlotWriter
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.util.Date
 
 class Relay(private val db: FirebaseFirestore, private val homeId: String) : SlotStore {
     private val slots = SlotWriter(this) { today() }
@@ -28,24 +26,6 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) : Slo
     suspend fun reply(clientId: String, envelope: String) {
         val id = Mailbox.reply(homeId, clientId)
         if (!slots.write(id, envelope)) Log.w(TAG, "daily write limit reached for $id")
-    }
-
-    suspend fun offer(id: String, sealed: String) {
-        doc(id).set(mapOf("env" to sealed, "expireAt" to Timestamp(Date(System.currentTimeMillis() + Mailbox.TTL_MS)))).await()
-    }
-
-    suspend fun withdraw(id: String) {
-        doc(id).delete().await()
-    }
-
-    suspend fun clear(clientId: String) {
-        doc(Mailbox.command(homeId, clientId)).delete().await()
-        doc(Mailbox.reply(homeId, clientId)).delete().await()
-        slots.forget(Mailbox.reply(homeId, clientId))
-    }
-
-    suspend fun stat(home: String, platform: String) {
-        db.collection(Mailbox.STATS).document().set(mapOf("home" to home, "platform" to platform, "day" to today())).await()
     }
 
     override suspend fun count(id: String): SlotCount? {

@@ -19,6 +19,7 @@
     <string name="remove">Remove</string>
     <string name="add">Add</string>
     <string name="cancel">Cancel</string>
+    <string name="free_until">Free until %1$s</string>
     <string name="ok">OK</string>
     <string name="save">Save</string>
     <string name="continue_">Continue</string>

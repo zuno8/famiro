@@ -25,10 +25,17 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import famiro.core.B64
+import famiro.core.FamiroApi
 import famiro.core.License
 import famiro.core.Licensing
 import famiro.core.PairedClient
 import famiro.ui.FamiroTheme
+import famiro.ui.TurnstileDialog
+import famiro.ui.turnstilePage
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -55,6 +62,8 @@ class MainActivity : ComponentActivity() {
     private var accountError by mutableStateOf<Int?>(null)
     private var confirmNote by mutableStateOf<Int?>(null)
     private var resetNote by mutableStateOf<Int?>(null)
+    private var registrationClosed by mutableStateOf(false)
+    private var registrationAttempt by mutableStateOf(0)
     private val account by lazy { Account.of(applicationContext) }
     private var standalone: Activator? = null
     private var standaloneFor: String? = null
@@ -67,10 +76,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        registrationClosed = false
         refreshEnv()
         if (account.signedIn && !account.state.value.verified) lifecycleScope.launch { runCatching { account.reload() } }
         val activator = activator() ?: return
-        if (account.state.value.verified) lifecycleScope.launch { activator.sync(move = false) }
+        if (account.state.value.verified && activator.pendingCheckout) lifecycleScope.launch { activator.sync(move = false) }
     }
 
     override fun onStop() {
@@ -118,7 +128,17 @@ class MainActivity : ComponentActivity() {
                 email = signedIn.email.orEmpty(),
                 busy = working,
                 note = confirmNote,
-                onContinue = { confirmAction { account.reload().let { if (account.state.value.verified) null else R.string.not_confirmed } } },
+                onContinue = {
+                    confirmAction {
+                        account.reload()
+                        if (account.state.value.verified) {
+                            activator()?.sync(move = true)
+                            null
+                        } else {
+                            R.string.not_confirmed
+                        }
+                    }
+                },
                 onResend = { confirmAction { account.resendVerification().let { R.string.confirm_sent } } },
                 onSignOut = { confirmAction { account.signOut().let { null } } },
             )
@@ -138,13 +158,30 @@ class MainActivity : ComponentActivity() {
                     actions = accountActions(),
                 )
             }
-            else -> Home(checks, door, env, signedIn.email.orEmpty(), activation.paid, update?.version, runtime)
+            else -> Home(checks, door, env, signedIn.email.orEmpty(), activation, update?.version, runtime)
         }
         Dialogs(runtime, pending)
+        runtime?.let { Registration(it) }
     }
 
     @Composable
-    private fun Home(checks: Checks, door: DoorView, env: Env, email: String, paid: Boolean, update: String?, runtime: HubRuntime?) {
+    private fun Registration(runtime: HubRuntime) {
+        val registered by runtime.registered.collectAsState()
+        if (registered || registrationClosed) return
+        key(registrationAttempt) {
+            TurnstileDialog(
+                pageUrl = turnstilePage(BuildConfig.LICENSE_SERVER, BuildConfig.TURNSTILE_SITE_KEY),
+                onToken = { token ->
+                    lifecycleScope.launch { if (!runtime.register(token)) registrationAttempt++ }
+                },
+                onDismiss = { registrationClosed = true },
+                buttons = { TextButton(onClick = { registrationClosed = true }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
+    }
+
+    @Composable
+    private fun Home(checks: Checks, door: DoorView, env: Env, email: String, activation: Activation, update: String?, runtime: HubRuntime?) {
         if (unlocked) BackHandler(onBack = ::lock)
         HubHome(
             checks = checks,
@@ -167,7 +204,8 @@ class MainActivity : ComponentActivity() {
             onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             onBattery = ::requestUnrestricted,
             onScreenLock = { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
-            paid = paid,
+            paid = activation.paid,
+            until = activation.until,
             update = update,
             onUpdate = { runtime?.let { lifecycleScope.launch { it.updates.install() } } },
         )
@@ -195,7 +233,10 @@ class MainActivity : ComponentActivity() {
                     stopAdding()
                     refreshDevices()
                 },
-                onCancel = ::stopAdding,
+                onCancel = {
+                    runtime.reject(request)
+                    stopAdding()
+                },
             )
         }
         removing?.let { device ->
@@ -274,7 +315,7 @@ class MainActivity : ComponentActivity() {
         if (standaloneFor != uid) {
             val store = HubStore(applicationContext, uid)
             val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, System::currentTimeMillis)
-            standalone = Activator(account, LicenseServer(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
+            standalone = Activator(account, FamiroApi(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
             standaloneFor = uid
         }
         return standalone
@@ -372,10 +413,12 @@ class MainActivity : ComponentActivity() {
         val runtime = MyEntranceService.current?.runtime ?: return
         val env = env ?: return
         if (!checks(env, accessibility = true, online = runtime.online.value).ready) return
-        val (uri, shortCode) = runtime.openPairing()
-        code = shortCode
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        lifecycleScope.launch { qr = withContext(Dispatchers.Default) { qrBitmap(uri, QR_PIXELS) } }
+        lifecycleScope.launch {
+            val (uri, shortCode) = runtime.openPairing() ?: return@launch
+            code = shortCode
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            qr = withContext(Dispatchers.Default) { qrBitmap(uri, QR_PIXELS) }
+        }
     }
 
     private fun stopAdding() {

@@ -28,7 +28,9 @@ object PairingCode {
         return cleaned
     }
 
-    fun mailboxId(code: String): String = "${B64.encode(digest("famiro/1 code-id|$code").copyOf(16))}_o"
+    fun id(code: String): String = B64.encode(digest("famiro/1 code-id|$code").copyOf(16))
+
+    fun mailboxId(code: String): String = "${id(code)}_o"
 
     fun seal(offer: PairingOffer, code: String): String {
         val nonce = Crypto.randomBytes(Crypto.NONCE_BYTES)

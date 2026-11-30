@@ -25,15 +25,8 @@ class Account private constructor(context: Context) {
 
     val signedIn: Boolean get() = _state.value.email != null
 
-    suspend fun ensureSignedIn() {
-        if (auth.currentUser == null) guard { auth.signInAnonymously().await() }
-        publish()
-    }
-
     suspend fun create(email: String, password: String) = guard {
-        val credential = EmailAuthProvider.getCredential(email.trim(), password)
-        val user = auth.currentUser
-        if (user != null && user.isAnonymous) user.linkWithCredential(credential).await() else auth.createUserWithEmailAndPassword(email.trim(), password).await()
+        auth.createUserWithEmailAndPassword(email.trim(), password).await()
         auth.currentUser?.sendEmailVerification()?.await()
         publish()
     }
@@ -67,17 +60,16 @@ class Account private constructor(context: Context) {
 
     suspend fun signOut() = guard {
         auth.signOut()
-        auth.signInAnonymously().await()
         publish()
     }
 
     suspend fun delete(password: String) = guard {
         reauthenticate(password)
         auth.currentUser?.delete()?.await()
-        auth.signInAnonymously().await()
         publish()
     }
 
+    /** A fresh ID token; refreshing also picks up the relay claims famiro-api just set, for Firestore too. */
     suspend fun token(): String? = guard { auth.currentUser?.takeUnless { it.isAnonymous }?.getIdToken(true)?.await()?.token }
 
     private fun publish() {

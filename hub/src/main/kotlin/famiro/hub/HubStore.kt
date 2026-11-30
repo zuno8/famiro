@@ -80,6 +80,12 @@ class HubStore(context: Context, account: String) : SeqStore, Allowlist, License
             prefs.edit().putString(KEY_CHECKOUT, value).commit()
         }
 
+    var registered: Boolean
+        get() = prefs.getBoolean(KEY_REGISTERED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_REGISTERED, value).commit()
+        }
+
     var checkoutStartedAt: Long
         get() = prefs.getLong(KEY_CHECKOUT_AT, 0)
         set(value) {
@@ -161,5 +167,6 @@ class HubStore(context: Context, account: String) : SeqStore, Allowlist, License
         private const val KEY_LICENSE = "license"
         private const val KEY_CHECKOUT = "checkout.session"
         private const val KEY_CHECKOUT_AT = "checkout.startedAt"
+        private const val KEY_REGISTERED = "relay.registered"
     }
 }
