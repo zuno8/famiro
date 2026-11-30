@@ -1,41 +1,87 @@
 rules_version = '2';
 
+// The relay: one slot per phone and direction. famiro-api issues every sign-in that reaches it: a hub owner's account
+// carries {home, clients}, a phone's {home, client}, where home is base64url(SHA-256(homeId)). Each sign-in reaches
+// only its own slots. famiro-api writes the pairing slot and every other collection; the apps never delete.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
+    function token() {
+      return request.auth.token;
     }
 
-    function mailboxId(id) {
-      return id.matches('^[A-Za-z0-9_-]{22}_(p|o|[cr]_[A-Za-z0-9_-]{22})$');
+    function ownsHome(homeId) {
+      return request.auth != null
+        && token().home is string
+        && hashing.sha256(homeId).toBase64().replace('[+]', '-').replace('/', '_').replace('=', '') == token().home;
     }
 
-    function validMessage(data) {
-      return data.keys().hasOnly(['env', 'expireAt'])
+    function isHub(homeId) {
+      return ownsHome(homeId) && token().clients is list;
+    }
+
+    function isPhone(homeId, clientId) {
+      return ownsHome(homeId) && token().client == clientId;
+    }
+
+    function hubOf(homeId, clientId) {
+      return isHub(homeId) && clientId in token().clients;
+    }
+
+    function pad(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    function today() {
+      return string(request.time.year()) + '-' + pad(request.time.month()) + '-' + pad(request.time.day());
+    }
+
+    function counted(data) {
+      return resource == null || resource.data.day != today()
+        ? data.n == 1
+        : data.n == resource.data.n + 1;
+    }
+
+    function validSlot(data) {
+      return data.keys().hasOnly(['env', 'day', 'n'])
         && data.env is string
         && data.env.size() > 0
         && data.env.size() <= 2048
-        && data.expireAt is timestamp
-        && data.expireAt > request.time
-        && data.expireAt < request.time + duration.value(10, 'm');
+        && data.day == today()
+        && data.n is int
+        && data.n <= 200
+        && counted(data);
     }
 
-    function validStat(data) {
-      return data.keys().hasOnly(['home', 'platform', 'day'])
-        && data.home is string
-        && data.home.matches('^[A-Za-z0-9_-]{43}$')
-        && data.platform in ['ios', 'android', 'other']
-        && data.day is string
-        && data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    function slot(id, kind) {
+      return id.matches('^[A-Za-z0-9_-]{22}_' + kind + '_[A-Za-z0-9_-]{22}$');
     }
 
-    match /stats/{id} {
-      allow create: if signedIn() && validStat(request.resource.data);
+    function slotHome(id) {
+      return id.replace('_[cr]_[A-Za-z0-9_-]{22}$', '');
+    }
+
+    function slotClient(id) {
+      return id.replace('^[A-Za-z0-9_-]{22}_[cr]_', '');
+    }
+
+    function pairingSlot(id) {
+      return id.matches('^[A-Za-z0-9_-]{22}_p$');
+    }
+
+    function mayRead(id) {
+      return (slot(id, 'c') || slot(id, 'r'))
+          && (isPhone(slotHome(id), slotClient(id)) || hubOf(slotHome(id), slotClient(id)))
+        || pairingSlot(id) && isHub(id.replace('_p$', ''));
+    }
+
+    function mayWrite(id) {
+      return slot(id, 'c') && isPhone(slotHome(id), slotClient(id))
+        || slot(id, 'r') && hubOf(slotHome(id), slotClient(id));
     }
 
     match /mailbox/{id} {
-      allow get, delete: if signedIn() && mailboxId(id);
-      allow create, update: if signedIn() && mailboxId(id) && validMessage(request.resource.data);
+      allow get: if mayRead(id);
+      allow create, update: if mayWrite(id) && validSlot(request.resource.data);
     }
   }
 }
