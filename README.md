@@ -13,7 +13,7 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 | `ui/` | Shared Compose theme, components and icons for both apps |
 | `client/` | Android client app for Google Play (iPhone uses `web/`) |
 | `web/` | Famiro, the client as an installable web app for iPhone (Preact, bun), plus the site pages (hub, guide, costs, Terms, Privacy) built from `web/content/` |
-| `worker/` | License server (Cloudflare Worker): Stripe Checkout and signed licenses for signed-in hub accounts |
+| `api/` | famiro-api (Go, Cloud Run): Stripe Checkout, signed licenses (paid, or free until a date), and every relay sign-in (hub registration, pairing passes, phone tokens, typed-code offers, revoke) |
 | `cli/` | Command-line client: pair from the hub's QR, then status / lock / unlock |
 | `firestore/` | Security rules for the `famiro` database, with emulator tests |
 
@@ -22,8 +22,8 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 Needs JDK 17+ (the one bundled with Android Studio works) and the Android SDK.
 
 ```sh
-make test                      # core unit tests
-make test-emulator             # Firestore rules on the emulator
+make test                      # core and api unit tests
+make test-emulator             # Firestore rules and the api repository on the emulator
 ./gradlew :hub:assembleStagingDebug :client:assembleStagingDebug
 adb install -r hub/build/outputs/apk/staging/debug/hub-staging-debug.apk
 make deploy-rules ENV=staging
@@ -51,12 +51,14 @@ bun run dev                     # http://localhost:5180, pages regenerated from 
 MODE=prod bun run build         # dist/ for Cloudflare Pages
 ```
 
-License server (`worker/`, secrets in `worker/.dev.vars`, see `.dev.vars.example`):
+famiro-api (`api/`), settings from the environment: `GCP_PROJECT_ID`, `FIRESTORE_DATABASE_ID`,
+`PUBLIC_URL` (the origin plus `/api`), `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `LICENSE_SIGNING_KEY`
+(base64url Ed25519 seed), `TURNSTILE_SECRET_KEY`, and `FREE_UNTIL` (`YYYY-MM-DD`, empty for no free
+period):
 
 ```sh
-bun install
-bun run test && bun run lint && bun run type-check
-bun run dev                     # http://localhost:8787 (phones reach it after adb reverse tcp:8787 tcp:8787)
+cd api && go vet ./... && go test ./...
+docker buildx build --platform linux/amd64 -t famiro-api api
 ```
 
 `docs/vectors.json` is written by the Kotlin core tests (`VectorsTest`) and read by the web tests,
