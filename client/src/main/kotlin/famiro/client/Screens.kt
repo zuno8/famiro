@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
 import famiro.core.FreePeriod
 import famiro.ui.FreeLine
+import famiro.ui.TurnstileDialog
+import famiro.ui.turnstilePage
 import java.time.LocalDate
 import java.time.ZoneOffset
 import famiro.ui.Dial
@@ -62,7 +64,7 @@ import java.util.Date
 fun FamiroScreen(
     state: UiState,
     onScan: () -> Unit,
-    onCode: (String) -> Unit,
+    onCode: (code: String, turnstile: String) -> Unit,
     onToggle: () -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -130,9 +132,10 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
 }
 
 @Composable
-private fun PairScreen(state: UiState, onScan: () -> Unit, onCode: (String) -> Unit) {
+private fun PairScreen(state: UiState, onScan: () -> Unit, onCode: (code: String, turnstile: String) -> Unit) {
     val palette = LocalPalette.current
     var entering by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.app_name))
         Spacer(Modifier.weight(1f))
@@ -151,9 +154,20 @@ private fun PairScreen(state: UiState, onScan: () -> Unit, onCode: (String) -> U
             CodeDialog(
                 onSubmit = {
                     entering = false
-                    onCode(it)
+                    checking = it
                 },
                 onDismiss = { entering = false },
+            )
+        }
+        checking?.let { code ->
+            TurnstileDialog(
+                pageUrl = turnstilePage(BuildConfig.LICENSE_SERVER, BuildConfig.TURNSTILE_SITE_KEY),
+                onToken = { token ->
+                    checking = null
+                    onCode(code, token)
+                },
+                onDismiss = { checking = null },
+                buttons = { TextButton(onClick = { checking = null }) { Text(stringResource(R.string.cancel)) } },
             )
         }
         Text(

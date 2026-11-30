@@ -4,19 +4,21 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import com.google.firebase.FirebaseException
+import com.google.firebase.firestore.FirebaseFirestoreException
 import famiro.core.Backoff
 import famiro.core.ClientSession
 import famiro.core.DoorState
 import famiro.core.ErrorCode
+import famiro.core.FamiroApi
 import famiro.core.HubClock
 import famiro.core.KeyPair
-import famiro.core.Mailbox
 import famiro.core.Op
 import famiro.core.PairingCode
 import famiro.core.PairingOffer
 import famiro.core.Platform
 import famiro.core.Reply
 import famiro.core.ResultCode
+import famiro.core.SlotRefused
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -36,6 +38,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
     private val store = ClientStore(context)
     private val clock = HubClock(store.offset())
     private val mailbox = MailboxClient(context) { clock.now(System.currentTimeMillis()) }
+    private val api = FamiroApi(BuildConfig.LICENSE_SERVER)
     private var paired: Paired? = store.paired()
     private val replies = MutableSharedFlow<String>(extraBufferCapacity = REPLY_BUFFER)
     private var listening: Job? = null
@@ -51,6 +54,9 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         listening = scope.launch {
             try {
                 mailbox.listen(current.session().replyId).collect { replies.emit(it) }
+            } catch (e: FirebaseFirestoreException) {
+                listening = null
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) forget()
             } catch (e: FirebaseException) {
                 listening = null
             }
@@ -83,18 +89,16 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         pair(offer)
     }
 
-    fun pairWithCode(input: String) {
+    fun pairWithCode(input: String, turnstile: String) {
         if (_state.value.busy) return
         val code = PairingCode.normalize(input) ?: return _state.update { it.copy(problem = Problem.BAD_CODE) }
         _state.update { it.copy(busy = true, problem = null) }
         scope.launch {
-            val offer = try {
-                mailbox.read(PairingCode.mailboxId(code))?.let { PairingCode.open(it, code) }
-            } catch (e: FirebaseException) {
-                return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
-            }
+            val answer = api.offer(PairingCode.id(code), turnstile)
+                ?: return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
             _state.update { it.copy(busy = false) }
-            if (offer == null) return@launch _state.update { it.copy(problem = Problem.CODE_NOT_FOUND) }
+            val offer = answer.string("sealed")?.let { PairingCode.open(it, code) }
+                ?: return@launch _state.update { it.copy(problem = Problem.CODE_NOT_FOUND) }
             pair(offer)
         }
     }
@@ -104,9 +108,15 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         val session = ClientSession(keys, offer.homeId, offer.hubPublic)
         _state.update { it.copy(busy = true, problem = null) }
         scope.launch {
+            val request = ClientSession.pairingRequest(offer, keys, deviceName(), Platform.ANDROID)
+            val answer = api.pair(offer.pass, offer.homeId, request, Platform.ANDROID)
+                ?: return@launch _state.update { it.copy(busy = false, problem = Problem.NETWORK) }
+            val token = answer.string("token")
+                ?: return@launch _state.update { it.copy(busy = false, problem = Problem.CODE_NOT_FOUND) }
+            stop()
             val ack = try {
+                mailbox.signIn(token)
                 withTimeoutOrNull(PAIR_TIMEOUT_MS) {
-                    mailbox.put(Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, deviceName(), Platform.ANDROID))
                     mailbox.listen(session.replyId).mapNotNull { session.reply(it, 0) }.first()
                 }
             } catch (e: FirebaseException) {
@@ -127,6 +137,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
 
     private fun forget() {
         stop()
+        mailbox.signOut()
         store.forget()
         paired = null
         _state.value = UiState(paired = false, problem = Problem.REVOKED)
@@ -140,6 +151,8 @@ class Controller(private val context: Context, private val scope: CoroutineScope
         scope.launch {
             val reply = try {
                 send(current, op)
+            } catch (e: SlotRefused) {
+                return@launch forget()
             } catch (e: FirebaseException) {
                 silence.fail()
                 return@launch _state.update { it.after(null, System.currentTimeMillis()).copy(problem = Problem.NETWORK) }
