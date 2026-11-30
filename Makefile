@@ -24,7 +24,7 @@ test:
 test-emulator:
 	cd firestore && bun install --frozen-lockfile
 	$(EMULATORS) firestore "cd firestore && bun run test"
-	$(EMULATORS) firestore "cd api && go test ./internal/repository/"
+	$(EMULATORS) firestore "cd api && go test -count=1 ./internal/repository/"
 
 deploy-rules:
 	firebase deploy --only firestore:main --project $(ENV)
