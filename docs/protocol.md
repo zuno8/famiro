@@ -68,14 +68,13 @@ know.
 
 ## Mailbox
 
-One collection, `mailbox` (plus the create-only `stats` below).
+One collection, `mailbox`.
 
 | Document id | Writer | Reader | Fields |
 |---|---|---|---|
 | `<homeId>_c_<clientId>` | client | hub | `env`, `day`, `n` |
 | `<homeId>_r_<clientId>` | hub | client | `env`, `day`, `n` |
-| `<homeId>_p` | client asking to pair | hub | `env`, `expireAt` |
-| `<codeId>_o` | hub (pairing offer for a typed code) | client | `env`, `expireAt` |
+| `<homeId>_p` | famiro-api, for a phone with a pairing pass | hub | `env`, `expireAt` |
 
 **Slots.** `_c_` and `_r_` are one slot per phone and direction. Each message overwrites the slot;
 the apps never delete it, and a phone's slots go when it is removed. `env` is the envelope as
@@ -92,10 +91,17 @@ snapshot (the slot's last message) is paid once per app open, not per command. A
 most 15 seconds for a reply, and the hub ends every command within 12 seconds, reporting the step
 it stopped at.
 
-`_p` and `_o` keep `expireAt` (at most 10 minutes ahead; a Firestore TTL deletes leftovers).
+`_p` keeps `expireAt` (10 minutes ahead).
 
-Rules deny listing, so a slot is reachable only by someone who knows its id. Anyone who can write
-a slot can still only overwrite or delay messages: forging or reading one needs the keys.
+**Access.** famiro-api issues every sign-in that reaches the relay; anonymous sign-in is off. The
+hub owner's verified account registers the hub (`POST /api/hub`, behind a Cloudflare Turnstile
+check) and gets custom claims `{ home: <home hash>, clients: [<clientId>, …] }` (at most 30
+phones). A phone gets a custom token with `{ home: <home hash>, client: <clientId> }` for a
+pairing pass. The rules hash the slot id's `homeId` and require it to equal the `home` claim; a
+phone may write its `_c_` slot and read its `_r_` slot, the hub may read its phones' `_c_` slots
+and its `_p` slot and write `_r_` for phones in `clients`, and each writer may read its own slot to
+recover the day count. Nobody deletes or lists. A sign-in can still only overwrite or delay its
+own messages: forging or reading one needs the keys.
 
 ## Freshness and replay
 
@@ -125,19 +131,28 @@ minutes. A manual try is always allowed.
 
 ## Pairing
 
-1. On the hub, after the account password, the hub creates a one-time `secret` (16 random bytes,
-   valid 5 minutes) and shows a QR:
-   `famiro://pair?h=<homeId>&k=<hub public key>&s=<secret>`
-2. The client scans it, makes its keypair and writes a pairing request to `<homeId>_p`:
-   `{ "pub": <client public key>, "env": <c2h envelope> }`, the envelope sealed with the session
+1. On the hub, after the account password, the hub asks famiro-api for a one-time `pass`
+   (`POST /api/grant`: 16 random bytes, valid 5 minutes, at most 10 per hub a day), creates a
+   one-time `secret` (16 random bytes, valid 5 minutes) and shows a QR:
+   `famiro://pair?h=<homeId>&k=<hub public key>&s=<secret>&p=<pass>`
+2. The client scans it, makes its keypair and sends a pairing request with the pass to
+   `POST /api/token { pass, home: <homeId>, request, platform }`. famiro-api burns the pass, checks
+   that it belongs to SHA-256(`homeId`), writes the request to `<homeId>_p`, adds the phone to the
+   hub's `clients` claim, records the pairing in `stats` (`home` hash, `platform`, day), and returns
+   the phone's custom token; the phone signs in with it and listens on its reply slot. The request
+   is `{ "pub": <client public key>, "env": <c2h envelope> }`, the envelope sealed with the session
    keys from the client key and the hub key in the QR. Its plaintext is
    `{ "name": <device name>, "platform": "ios" | "android" | "other", "mac": HMAC(secret, "famiro/1 pair|" + home + "|" + pub + "|" + name + "|" + platform) }`,
-   so the relay sees neither the name nor the platform.
+   so the relay never sees the name. The platform also goes to famiro-api in the clear, for `stats`.
 3. The hub opens the envelope, checks the MAC with the secret, shows the device name for
-   confirmation, adds the client key to its allowlist, burns the secret, and answers at
-   `<homeId>_r_<clientId>` with an `h2c` envelope whose reply `seq` is 0 and `result` is `ok`.
-4. The hub adds one record to `stats`: `{ "home": base64url(SHA-256(homeId)), "platform", "day": "YYYY-MM-DD" }`
-   (create only; apps cannot read, change or delete it).
+   confirmation, adds the client key to its allowlist, burns the secret, refreshes its sign-in to
+   pick up the new `clients` claim, and answers at `<homeId>_r_<clientId>` with an `h2c` envelope
+   whose reply `seq` is 0 and `result` is `ok`. If the owner turns the request down, the hub calls
+   `POST /api/revoke` so the phone leaves the claim again.
+
+Removing a phone on the hub calls `POST /api/revoke { home: <homeId>, client }`: famiro-api takes
+it off the `clients` claim, cancels its sign-ins and deletes its two slots. A phone whose relay
+access is refused forgets the pairing.
 
 The server never sees the secret, so it cannot replace the client key in transit; the QR
 carries the hub key, so it cannot replace that either.
@@ -145,11 +160,13 @@ carries the hub key, so it cannot replace that either.
 ### Typed code
 
 When a camera cannot scan, the hub also shows a 10-character code (Crockford base32, about
-50 bits, shown as `XXXXX-XXXXX`). The hub stores the pairing URI at
-`<codeId>_o`, where `codeId` = first 16 bytes of SHA-256(`"famiro/1 code-id|" + code`),
-sealed with ChaCha20-Poly1305 under SHA-256(`"famiro/1 code-key|" + code`). The client types the
-code, reads and opens the offer, then pairs exactly as with the QR. The offer is withdrawn when
-pairing closes and lives at most 5 minutes, too short to brute-force the code.
+50 bits, shown as `XXXXX-XXXXX`). The hub publishes the pairing URI, pass included, at
+`POST /api/offer/publish { id: <codeId>, sealed }`, where `codeId` = first 16 bytes of
+SHA-256(`"famiro/1 code-id|" + code`), sealed with ChaCha20-Poly1305 under
+SHA-256(`"famiro/1 code-key|" + code`). The client types the code, passes a Turnstile check, reads
+the offer with `POST /api/offer { id, turnstile }`, opens it, then pairs exactly as with the QR.
+The offer lives at most 5 minutes, and every lookup needs a Turnstile pass, too slow to
+brute-force the code.
 
 ## Hub access
 
@@ -173,16 +190,18 @@ key, or a free one already past its day, is refused with `bad_license`.
 ### Getting a license
 
 The hub owner signs in on the hub (Firebase Authentication, email and password) and buys once.
-The hub calls the license server with its Firebase ID token:
+The hub calls famiro-api with its Firebase ID token:
 
-- `POST /checkout { home: <home hash>, platforms: { ios, android, other }, locale: ja | en }` returns a Stripe
-  Checkout URL; the purchase is recorded in Stripe under the account's uid.
-- `POST /license { home, session?, move? }` returns `{ license }` for the account's purchase, or
-  `not_paid`, `moved` (another hub holds the purchase) or `move_limit` (moved less than 30 days
-  ago). The hub asks after checkout, with `move` after signing in, and daily; it drops its license
-  only on `not_paid` or `moved`, never on a failed call.
+- `POST /api/checkout { home: <home hash>, platforms: { ios, android, other }, locale: ja | en }`
+  returns a Stripe Checkout URL; the purchase is recorded in Stripe under the account's uid.
+- `POST /api/license { home, session?, move? }` returns `{ license }`: `paid` for the account's
+  purchase, else `free` until the server's free-period end date, else `not_paid`; or `moved`
+  (another hub holds the purchase) or `move_limit` (moved less than 30 days ago). The hub asks at
+  sign-in (with `move`), after a pending checkout, and once a day only while its license is free or
+  missing; a paid license is final until the next sign-in. It drops its license only on
+  `not_paid` or `moved`, never on a failed call.
 
-The server stores nothing: Stripe holds the purchase and the home hash that holds it.
+Stripe holds the purchase and the home hash that holds it.
 
 ## Error codes
 
