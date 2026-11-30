@@ -12,7 +12,7 @@
 !/cli/
 !/firestore/
 !/web/
-!/worker/
+!/api/
 !/firebase.json
 !/.firebaserc
 !/Makefile
