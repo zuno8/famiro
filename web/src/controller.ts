@@ -8,6 +8,7 @@ import {
   parseOffer,
 } from './core/pairing';
 import { ClientSession } from './core/session';
+import { Backoff, HubClock } from './core/time';
 import { type DoorState, ErrorCode, Mailbox, type Op, type Reply } from './core/wire';
 import { deviceName, platform } from './device';
 import * as relay from './relay';
@@ -33,12 +34,13 @@ export interface State {
   problem: Problem | null;
   updatedAt: number | null;
   paid: boolean;
+  until: string | null;
   update: string | null;
+  held: boolean;
 }
 
 const REPLY_TIMEOUT_MS = 15_000;
 const PAIR_TIMEOUT_MS = 5 * 60_000;
-const PICKUP_MS = 5_000;
 
 const initial: State = {
   loading: true,
@@ -48,7 +50,9 @@ const initial: State = {
   problem: null,
   updatedAt: null,
   paid: false,
+  until: null,
   update: null,
+  held: false,
 };
 
 const problemOf = (code: string): Problem => {
@@ -68,6 +72,11 @@ export class Controller {
   private state: State = initial;
   private readonly listeners = new Set<(state: State) => void>();
   private paired: store.Paired | null = null;
+  private readonly clock = new HubClock();
+  private readonly silence = new Backoff(Date.now);
+  private readonly waiting = new Set<(text: string) => void>();
+  private unlisten: Promise<() => void> | null = null;
+  private hold: ReturnType<typeof setTimeout> | null = null;
 
   get current(): State {
     return this.state;
@@ -80,9 +89,22 @@ export class Controller {
 
   async start(): Promise<void> {
     this.paired = await store.loadPaired();
+    this.clock.offsetMs = await store.offset();
     this.set({ loading: false, paired: this.paired !== null });
-    if (this.paired) this.refresh();
+    if (this.paired) this.resume();
   }
+
+  resume = () => {
+    this.listen();
+    if (this.silence.remainingMs() > 0 || this.state.held) return;
+    this.refresh();
+  };
+
+  pause = () => {
+    const unlisten = this.unlisten;
+    this.unlisten = null;
+    unlisten?.then((stop) => stop()).catch(() => undefined);
+  };
 
   refresh = () => this.run('status');
 
@@ -122,42 +144,117 @@ export class Controller {
     let ack: Reply | null;
     try {
       await relay.put(Mailbox.pairing(offer.homeId), pairingRequest(offer, keys, await deviceName(), platform()));
-      ack = await relay.awaitMessage(session.replyId, PAIR_TIMEOUT_MS, (text) => session.reply(text, 0));
+      ack = await this.firstReply(session.replyId, PAIR_TIMEOUT_MS, (text) => session.reply(text, 0));
     } catch {
       return this.set({ busy: false, problem: 'network' });
     }
     if (ack?.result !== 'ok') return this.set({ busy: false, problem: 'pair_failed' });
     this.paired = { homeId: offer.homeId, hubPublic: offer.hubPublic, keys };
     await store.savePaired(this.paired);
+    await this.learn(ack);
     await store.keepStorage();
     this.state = { ...initial, loading: false, paired: true };
     this.emit();
-    this.refresh();
+    this.resume();
+  }
+
+  private firstReply(id: string, timeoutMs: number, accept: (text: string) => Reply | null): Promise<Reply | null> {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const stopping = relay.listen(
+        id,
+        (text) => {
+          const reply = accept(text);
+          if (reply) finish(reply);
+        },
+        reject
+      );
+      const timer = setTimeout(() => finish(null), timeoutMs);
+      const finish = (reply: Reply | null) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        stopping.then((stop) => stop()).catch(() => undefined);
+        resolve(reply);
+      };
+      stopping.catch(reject);
+    });
+  }
+
+  private listen() {
+    const paired = this.paired;
+    if (!paired || this.unlisten) return;
+    const unlisten = relay.listen(this.session(paired).replyId, (text) => {
+      for (const deliver of this.waiting) deliver(text);
+    });
+    this.unlisten = unlisten;
+    unlisten.catch(() => {
+      if (this.unlisten === unlisten) this.unlisten = null;
+    });
   }
 
   private async run(op: Op) {
     const paired = this.paired;
     if (!paired || this.state.busy) return;
     this.set({ busy: true, problem: null });
+    this.listen();
     let reply: Reply | null;
     try {
       reply = await this.send(paired, op);
     } catch {
+      this.silence.fail();
       return this.set({ ...this.applied(null), problem: 'network' });
     }
     if (reply?.error === ErrorCode.revoked) return this.forget();
+    if (reply) this.silence.reset();
+    else this.silence.fail();
+    this.holdFor(reply?.retry);
     this.set(this.applied(reply));
   }
 
+  private holdFor(seconds: number | undefined) {
+    if (this.hold) clearTimeout(this.hold);
+    this.hold = null;
+    if (!seconds) return this.set({ held: false });
+    this.set({ held: true });
+    this.hold = setTimeout(() => this.set({ held: false }), seconds * 1000);
+  }
+
   private async send(paired: store.Paired, op: Op): Promise<Reply | null> {
+    const first = await this.exchange(paired, op);
+    if (first?.error !== ErrorCode.stale) return first;
+    return this.exchange(paired, op);
+  }
+
+  private async exchange(paired: store.Paired, op: Op): Promise<Reply | null> {
     const session = this.session(paired);
     const seq = await store.nextSeq();
-    const command = session.command(op, seq, Date.now());
-    await relay.put(session.commandId, command);
-    const unclaimed = new Promise<void>((done) => setTimeout(done, PICKUP_MS)).then(() =>
-      relay.withdraw(session.commandId, command)
-    );
-    return relay.awaitMessage(session.replyId, REPLY_TIMEOUT_MS, (text) => session.reply(text, seq), unclaimed);
+    let deliver: (text: string) => void = () => undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reply = new Promise<Reply | null>((resolve) => {
+      deliver = (text) => {
+        const answer = session.reply(text, seq);
+        if (answer) resolve(answer);
+      };
+      timer = setTimeout(() => resolve(null), REPLY_TIMEOUT_MS);
+    });
+    this.waiting.add(deliver);
+    try {
+      const now = this.clock.now(Date.now());
+      const sent = await relay.send(session.commandId, session.command(op, seq, now), now);
+      if (!sent) return null;
+      const answer = await reply;
+      if (answer) await this.learn(answer);
+      return answer;
+    } finally {
+      this.waiting.delete(deliver);
+      clearTimeout(timer);
+    }
+  }
+
+  private async learn(reply: Reply) {
+    this.clock.learn(reply, Date.now());
+    await store.saveOffset(this.clock.offsetMs);
   }
 
   private applied(reply: Reply | null): Partial<State> {
@@ -166,6 +263,7 @@ export class Controller {
       busy: false,
       problem: reply === null ? 'offline' : reply.error && !refused ? problemOf(reply.error) : null,
       paid: reply?.paid ?? this.state.paid,
+      until: reply ? (reply.until ?? null) : this.state.until,
       update: reply ? (reply.update ?? null) : this.state.update,
     };
     if (refused) return base;
@@ -174,6 +272,7 @@ export class Controller {
   }
 
   private async forget() {
+    this.pause();
     await store.forget();
     this.paired = null;
     this.state = { ...initial, loading: false, problem: 'revoked' };

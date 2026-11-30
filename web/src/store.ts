@@ -12,6 +12,7 @@ interface Saved {
   hubPublic: string;
   privateKey: string;
   seq: number;
+  offset?: number;
 }
 
 const DB = 'famiro';
@@ -64,6 +65,15 @@ export async function nextSeq(): Promise<number> {
   const seq = Math.max(saved.seq + 1, Date.now());
   await save({ ...saved, seq });
   return seq;
+}
+
+export async function offset(): Promise<number> {
+  return (await load())?.offset ?? 0;
+}
+
+export async function saveOffset(ms: number): Promise<void> {
+  const saved = await load();
+  if (saved) await save({ ...saved, offset: ms });
 }
 
 export async function forget(): Promise<void> {

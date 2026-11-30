@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Dial, Dialog, Pill, TextButton } from './components';
 import type { Controller, State } from './controller';
+import { freeDisplay, freeEndingSoon } from './core/time';
 import { macSafari, platform } from './device';
 import { format, t } from './i18n';
 import { Icon, type IconName } from './icons';
@@ -13,7 +14,8 @@ export function App({ controller, home }: { controller: Controller; home: boolea
   useEffect(() => {
     if (!home) return;
     const onVisibility = () => {
-      if (!document.hidden) controller.refresh();
+      if (document.hidden) controller.pause();
+      else controller.resume();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
@@ -49,13 +51,22 @@ function DoorScreen({ state, controller }: { state: State; controller: Controlle
       </button>
       <Pill
         tone={actionTone}
-        disabled={state.busy || state.door === 'unknown' || !state.paid}
+        disabled={state.busy || state.held || state.door === 'unknown' || !state.paid}
         onClick={controller.toggle}
       >
         {t[action]}
       </Pill>
-      <p class="note">{!state.paid && state.updatedAt !== null ? t.notActivated : state.update ? t.hubUpdate : ''}</p>
+      <div class="notes">
+        {state.paid && state.until ? <FreeLine until={state.until} /> : null}
+        <p class="note">{!state.paid && state.updatedAt !== null ? t.notActivated : state.update ? t.hubUpdate : ''}</p>
+      </div>
     </section>
+  );
+}
+
+function FreeLine({ until }: { until: string }) {
+  return (
+    <p class={freeEndingSoon(until, Date.now()) ? 'free ending' : 'free'}>{format(t.freeUntil, freeDisplay(until))}</p>
   );
 }
 

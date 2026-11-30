@@ -1,20 +1,22 @@
 import { type FirebaseApp, initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
 import {
-  type DocumentReference,
   doc,
   type Firestore,
+  FirestoreError,
   getDoc,
+  getDocFromServer,
   getFirestore,
   onSnapshot,
-  runTransaction,
   setDoc,
   Timestamp,
 } from 'firebase/firestore';
 import { config } from './config';
-import { Mailbox } from './core/wire';
+import { Mailbox, nextSlotCount, type SlotCount, utcDay } from './core/wire';
 
 let ready: Promise<Firestore> | null = null;
+const counts = new Map<string, SlotCount | null>();
+let writing: Promise<unknown> = Promise.resolve();
 
 function firestore(): Promise<Firestore> {
   ready ??= connect();
@@ -40,57 +42,51 @@ export async function read(id: string): Promise<string | null> {
   return snapshot.exists() ? ((snapshot.get('env') as string | undefined) ?? null) : null;
 }
 
-export async function watch(id: string, onMessage: (text: string) => void): Promise<() => void> {
-  const target = await ref(id);
-  return onSnapshot(target, (snapshot) => {
-    if (!snapshot.exists() || snapshot.metadata.hasPendingWrites) return;
-    const text = snapshot.get('env') as string | undefined;
-    if (!text) return;
-    take(snapshot.ref.firestore, snapshot.ref, text).catch(() => undefined);
-    onMessage(text);
-  });
+export function send(id: string, text: string, nowMs: number): Promise<boolean> {
+  const next = writing.then(() => writeSlot(id, text, utcDay(nowMs)));
+  writing = next.catch(() => undefined);
+  return next;
 }
 
-function take(db: Firestore, target: DocumentReference, text: string): Promise<boolean> {
-  return runTransaction(db, async (transaction) => {
-    const current = await transaction.get(target);
-    if (current.get('env') !== text) return false;
-    transaction.delete(target);
-    return true;
-  });
+async function writeSlot(id: string, text: string, today: string): Promise<boolean> {
+  const known = counts.has(id) ? (counts.get(id) ?? null) : await stored(id);
+  try {
+    return await putSlot(id, text, known, today);
+  } catch (error) {
+    if (!(error instanceof FirestoreError) || error.code !== 'permission-denied') throw error;
+    return putSlot(id, text, await stored(id), today);
+  }
 }
 
-export function awaitMessage<T>(
+async function putSlot(id: string, text: string, last: SlotCount | null, today: string): Promise<boolean> {
+  const next = nextSlotCount(last, today);
+  if (!next) return false;
+  await setDoc(await ref(id), { env: text, day: next.day, n: next.n });
+  counts.set(id, next);
+  return true;
+}
+
+async function stored(id: string): Promise<SlotCount | null> {
+  const snapshot = await getDocFromServer(await ref(id));
+  const day = snapshot.get('day') as string | undefined;
+  const n = snapshot.get('n') as number | undefined;
+  const count = day !== undefined && n !== undefined ? { day, n } : null;
+  counts.set(id, count);
+  return count;
+}
+
+export async function listen(
   id: string,
-  timeoutMs: number,
-  accept: (text: string) => T | null,
-  giveUp?: Promise<boolean>
-): Promise<T | null> {
-  return new Promise((resolve, reject) => {
-    let stop: (() => void) | null = null;
-    let done = false;
-    const timer = setTimeout(() => finish(null), timeoutMs);
-    const finish = (value: T | null) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      stop?.();
-      resolve(value);
-    };
-    giveUp?.then((yes) => yes && finish(null));
-    watch(id, (text) => {
-      const value = accept(text);
-      if (value !== null) finish(value);
-    })
-      .then((unsubscribe) => {
-        if (done) unsubscribe();
-        else stop = unsubscribe;
-      })
-      .catch(reject);
-  });
-}
-
-export async function withdraw(id: string, text: string): Promise<boolean> {
-  const target = await ref(id);
-  return take(target.firestore, target, text).catch(() => false);
+  onMessage: (text: string) => void,
+  onError: (error: Error) => void = () => undefined
+): Promise<() => void> {
+  return onSnapshot(
+    await ref(id),
+    (snapshot) => {
+      if (!snapshot.exists() || snapshot.metadata.hasPendingWrites) return;
+      const text = snapshot.get('env') as string | undefined;
+      if (text) onMessage(text);
+    },
+    onError
+  );
 }

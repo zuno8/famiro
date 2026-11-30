@@ -18,8 +18,10 @@ export interface Reply {
   error?: string;
   ts: number;
   paid?: boolean;
+  until?: string;
   hub?: string;
   update?: string;
+  retry?: number;
 }
 
 export const ErrorCode = {
@@ -29,6 +31,7 @@ export const ErrorCode = {
   busy: 'busy',
   revoked: 'revoked',
   notPaid: 'not_paid',
+  stale: 'stale',
 } as const;
 
 export const PROTOCOL_VERSION = 1;
@@ -40,3 +43,18 @@ export const Mailbox = {
   command: (homeId: string, clientId: string) => `${homeId}_c_${clientId}`,
   reply: (homeId: string, clientId: string) => `${homeId}_r_${clientId}`,
 };
+
+export interface SlotCount {
+  day: string;
+  n: number;
+}
+
+export const DAILY_WRITES = 200;
+
+export function nextSlotCount(stored: SlotCount | null, today: string): SlotCount | null {
+  if (!stored || stored.day < today) return { day: today, n: 1 };
+  if (stored.n >= DAILY_WRITES) return null;
+  return { day: stored.day, n: stored.n + 1 };
+}
+
+export const utcDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);

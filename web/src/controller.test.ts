@@ -8,8 +8,8 @@ import type { Paired } from './store';
 const relay = vi.hoisted(() => ({
   put: vi.fn(),
   read: vi.fn(),
-  awaitMessage: vi.fn(),
-  withdraw: vi.fn(),
+  send: vi.fn(),
+  listen: vi.fn(),
 }));
 const store = vi.hoisted(() => ({
   loadPaired: vi.fn(),
@@ -17,6 +17,8 @@ const store = vi.hoisted(() => ({
   nextSeq: vi.fn(),
   forget: vi.fn(),
   keepStorage: vi.fn(),
+  offset: vi.fn(),
+  saveOffset: vi.fn(),
 }));
 vi.mock('./relay', () => relay);
 vi.mock('./store', () => store);
@@ -30,6 +32,7 @@ const sealed = (reply: Reply) => JSON.stringify(hubChannel.seal('h2c', utf8(JSON
 
 let seq = 0;
 let answer: (seq: number) => Partial<Reply> | null;
+let listeners: Set<(text: string) => void>;
 
 const reply = (fields: Partial<Reply>, at: number): Reply => ({
   seq: at,
@@ -41,18 +44,28 @@ const reply = (fields: Partial<Reply>, at: number): Reply => ({
 
 beforeEach(() => {
   seq = 100;
+  listeners = new Set();
   answer = () => ({ state: 'locked', paid: true });
   store.loadPaired.mockResolvedValue(paired);
   store.nextSeq.mockImplementation(async () => ++seq);
   store.forget.mockResolvedValue(undefined);
+  store.offset.mockResolvedValue(0);
+  store.saveOffset.mockResolvedValue(undefined);
   relay.put.mockResolvedValue(undefined);
-  relay.withdraw.mockResolvedValue(false);
-  relay.awaitMessage.mockImplementation(
-    async (_id: string, _timeout: number, accept: (text: string) => Reply | null) => {
-      const fields = answer(seq);
-      return fields ? accept(sealed(reply(fields, seq))) : null;
+  relay.listen.mockImplementation(async (_id: string, onMessage: (text: string) => void) => {
+    listeners.add(onMessage);
+    return () => listeners.delete(onMessage);
+  });
+  relay.send.mockImplementation(async () => {
+    const fields = answer(seq);
+    if (fields) {
+      const text = sealed(reply(fields, seq));
+      queueMicrotask(() => {
+        for (const deliver of listeners) deliver(text);
+      });
     }
-  );
+    return true;
+  });
 });
 
 afterEach(() => {
@@ -99,17 +112,9 @@ describe('Controller', () => {
     expect(controller.current).toMatchObject({ door: 'locked', paid: false, problem: null, busy: false });
   });
 
-  it('shows offline and an unknown state when no reply comes', async () => {
-    const controller = await started();
-    answer = () => null;
-    controller.refresh();
-    await settle();
-    expect(controller.current).toMatchObject({ door: 'unknown', problem: 'offline', updatedAt: null, paid: true });
-  });
-
   it('shows a network problem when the relay fails', async () => {
     const controller = await started();
-    relay.put.mockRejectedValueOnce(new Error('offline'));
+    relay.send.mockRejectedValueOnce(new Error('offline'));
     controller.refresh();
     await settle();
     expect(controller.current).toMatchObject({ door: 'unknown', problem: 'network', busy: false });
@@ -149,30 +154,106 @@ describe('Controller', () => {
     controller.toggle();
     await settle();
     expect(controller.current.door).toBe('locked');
-    expect(relay.put).toHaveBeenCalledTimes(3);
+    expect(relay.send).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps one reply listener for all commands', async () => {
+    const controller = await started();
+    controller.refresh();
+    await settle();
+    controller.refresh();
+    await settle();
+    expect(relay.listen).toHaveBeenCalledTimes(1);
+    controller.pause();
+    await settle();
+    expect(listeners.size).toBe(0);
   });
 
   it('sends nothing while the state is unknown', async () => {
+    vi.useFakeTimers();
     answer = () => null;
-    const controller = await started();
-    relay.put.mockClear();
+    const controller = new Controller();
+    await controller.start();
+    await vi.advanceTimersByTimeAsync(15_000);
+    relay.send.mockClear();
     controller.toggle();
-    await settle();
-    expect(relay.put).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(relay.send).not.toHaveBeenCalled();
   });
 
-  it('takes back a command no hub picked up', async () => {
+  it('waits 15 seconds for a reply, then shows offline', async () => {
     const controller = await started();
     vi.useFakeTimers();
-    relay.withdraw.mockResolvedValue(true);
-    relay.awaitMessage.mockImplementation(
-      (_id: string, _timeout: number, _accept: unknown, giveUp: Promise<boolean>) =>
-        new Promise((resolve) => giveUp.then((yes) => yes && resolve(null)))
-    );
+    answer = () => null;
     controller.refresh();
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(relay.withdraw).toHaveBeenCalledWith(expect.stringContaining('_c_'), expect.any(String));
-    expect(controller.current).toMatchObject({ problem: 'offline', busy: false });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(controller.current.busy).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(controller.current).toMatchObject({
+      door: 'unknown',
+      problem: 'offline',
+      updatedAt: null,
+      paid: true,
+      busy: false,
+    });
+  });
+
+  it('stamps commands in hub time and sends once more after stale', async () => {
+    const controller = await started();
+    const stamps: number[] = [];
+    relay.send.mockImplementation(async (_id: string, _text: string, now: number) => {
+      stamps.push(now);
+      const fields =
+        stamps.length === 1 ? { result: 'error', error: 'stale', ts: now + 60_000 } : { state: 'unlocked' };
+      const text = sealed(reply({ paid: true, ...fields } as Partial<Reply>, seq));
+      queueMicrotask(() => {
+        for (const deliver of listeners) deliver(text);
+      });
+      return true;
+    });
+    controller.refresh();
+    await settle();
+    const [first = 0, second = 0] = stamps;
+    expect(stamps).toHaveLength(2);
+    expect(second - first).toBeGreaterThanOrEqual(59_000);
+    expect(store.saveOffset).toHaveBeenCalled();
+    expect(controller.current).toMatchObject({ door: 'unlocked', problem: null });
+  });
+
+  it('holds lock and unlock for the hub retry', async () => {
+    const controller = await started();
+    vi.useFakeTimers();
+    answer = () => ({ result: 'error', error: 'not_synced', state: 'unknown', paid: true, retry: 30 });
+    controller.refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(controller.current).toMatchObject({ held: true, problem: 'not_synced' });
+    relay.send.mockClear();
+    controller.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(relay.send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(controller.current.held).toBe(false);
+  });
+
+  it('stops automatic status after no reply but allows a manual try', async () => {
+    const controller = await started();
+    vi.useFakeTimers();
+    answer = () => null;
+    controller.refresh();
+    await vi.advanceTimersByTimeAsync(15_000);
+    relay.send.mockClear();
+    controller.resume();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(relay.send).not.toHaveBeenCalled();
+    controller.refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(relay.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the free end date from the reply', async () => {
+    answer = () => ({ state: 'locked', paid: true, until: '2027-06-30' });
+    const controller = await started();
+    expect(controller.current).toMatchObject({ paid: true, until: '2027-06-30' });
   });
 
   it('rejects a malformed hub code without asking the relay', async () => {
