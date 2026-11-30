@@ -20,7 +20,7 @@
 
 ## 返金
 
-返金は、お客様の環境で famiro が動作しない場合に限ります。たとえば、ハブ端末で Famiro Hub が MyEntrance を操作できない場合です。お客様のご都合による返金はお受けしていません。返金のご依頼は support@sugulabs.com までご連絡ください。
+返金は、お客様の環境で famiro が動作しない場合に限ります。たとえば、ハブ端末で Famiro Hub が MyEntrance を操作できない場合です。お客様のご都合による返金はお受けしていません。返金のご依頼は support@zuno8.com までご連絡ください。
 
 ## ご用意いただくもの
 
@@ -35,4 +35,4 @@
 
 famiro は Apache-2.0 のオープンソースです：[github.com/zuno8/famiro](https://github.com/zuno8/famiro)。アプリをご自身でビルドし、当社のリレーの代わりにご自身の Firebase プロジェクトで運用する場合、当社への支払いは発生しません。Firebase の料金は、お客様と Google との間のものです。
 
-[特定商取引法に基づく表記](https://sugulabs.com/legal/tokushoho) · [利用規約](/ja/terms) · [プライバシーポリシー](/ja/privacy)
+[特定商取引法に基づく表記](https://zuno8.com/legal/tokushoho) · [利用規約](/ja/terms) · [プライバシーポリシー](/ja/privacy)

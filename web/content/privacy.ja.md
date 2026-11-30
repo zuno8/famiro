@@ -61,4 +61,4 @@ Hub のペアリング済み端末一覧からスマートフォンを削除す�
 ## 11. お問い合わせ
 
 Sugu Labs  
-support@sugulabs.com
+support@zuno8.com

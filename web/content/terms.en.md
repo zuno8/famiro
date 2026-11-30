@@ -1,6 +1,6 @@
 # Terms of Use
 
-Last updated: November 24, 2026
+Last updated: November 30, 2026
 
 These terms cover the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Sugu Labs ("we"). By using famiro, you agree to these terms.
 
@@ -29,7 +29,7 @@ Do not rely on famiro to determine whether your door is locked or unlocked, or a
 
 ## 4. Purchase, account and refunds
 
-- Checking the lock status is free. Lock and unlock require a one-time purchase of ¥3,000 (tax included) for your account, made in Famiro Hub and paid through Stripe. There is no limit on how often you lock and unlock after that.
+- Checking the lock status is free. Lock and unlock are free until 2027/06/30; after that they require a one-time purchase of ¥3,000 (tax included) for your account, made in Famiro Hub and paid through Stripe. There is no limit on how often you lock and unlock after the purchase.
 - One purchase activates lock and unlock on one hub at a time. You can move it to another hub, at most once every 30 days. Every phone paired with an activated hub can lock and unlock.
 - Your account cannot open your door from afar: a new phone can only be paired at the hub.
 - Refunds are given only when famiro does not work in your setup, for example when Famiro Hub cannot operate MyEntrance on your hub device. Refunds are not given for a change of mind. Contact us to request one.
@@ -42,7 +42,7 @@ Do not use famiro to access a door you are not authorized to access, interfere w
 
 We operate the relay service on an as-is basis. We may modify, suspend or discontinue it at any time.
 
-If we plan to discontinue the relay service, we will give at least 30 days' notice through the app or at sugulabs.com where reasonably practicable. We may suspend or discontinue it without notice where necessary for security, legal, operational or other urgent reasons.
+If we plan to discontinue the relay service, we will give at least 30 days' notice through the app or at zuno8.com where reasonably practicable. We may suspend or discontinue it without notice where necessary for security, legal, operational or other urgent reasons.
 
 The source code allows you to run famiro using your own backend, subject to the applicable open-source license.
 
@@ -76,4 +76,4 @@ These terms are governed by the laws of Japan. The district court having jurisdi
 
 ## 12. Contact
 
-support@sugulabs.com
+support@zuno8.com

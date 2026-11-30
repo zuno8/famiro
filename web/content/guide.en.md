@@ -27,7 +27,7 @@ Famiro shows whether your LIXIL FamiLock is locked, and locks or unlocks it, fro
 
 ## Install Famiro on your phone
 
-- iPhone and iPad: open [famiro.sugulabs.com](/) in Safari, tap Share → View More → Add to Home Screen, then open Famiro from the Home Screen.
+- iPhone and iPad: open [famiro.zuno8.com](/) in Safari, tap Share → View More → Add to Home Screen, then open Famiro from the Home Screen.
 - Mac: open it in Safari and choose File → Add to Dock.
 - Android: install Famiro from Google Play.
 - Other computers: open it in Chrome or Edge and tap Install.
@@ -105,6 +105,6 @@ Deleting the account also deletes the hub's pairings and your purchase. A new ac
 
 ## Contact
 
-support@sugulabs.com
+support@zuno8.com
 
 [Terms of Use](/terms) · [Privacy Policy](/privacy)

@@ -27,7 +27,7 @@ Famiro を使うと、LIXIL FamiLock の施錠状態の確認と施錠・解錠�
 
 ## スマートフォンに Famiro を入れる
 
-- iPhone・iPad：Safari で [famiro.sugulabs.com](/) を開き、「共有」→「さらに表示」→「ホーム画面に追加」をタップして、ホーム画面の Famiro を開きます。
+- iPhone・iPad：Safari で [famiro.zuno8.com](/) を開き、「共有」→「さらに表示」→「ホーム画面に追加」をタップして、ホーム画面の Famiro を開きます。
 - Mac：Safari で開き、「ファイル」→「Dockに追加…」を選びます。
 - Android：Google Play から Famiro をインストールします。
 - その他のパソコン：Chrome か Edge で開き、「インストール」をタップします。
@@ -105,6 +105,6 @@ Safari のウェブサイトデータを消去したときなどに Famiro の�
 
 ## お問い合わせ
 
-support@sugulabs.com
+support@zuno8.com
 
 [利用規約](/ja/terms) · [プライバシーポリシー](/ja/privacy)

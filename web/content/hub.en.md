@@ -8,7 +8,7 @@ Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare An
 
 - A spare Android device (phone or tablet) that stays near the door, on power and on Wi-Fi.
 - MyEntrance installed on it and registered to your lock.
-- Famiro on your own phone, tablet or computer: open [famiro.sugulabs.com](/) and install it. It installs from Chrome or Edge, and from Safari on iPhone, iPad and Mac.
+- Famiro on your own phone, tablet or computer: open [famiro.zuno8.com](/) and install it. It installs from Chrome or Edge, and from Safari on iPhone, iPad and Mac.
 
 ## Install
 
@@ -18,7 +18,7 @@ Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare An
 4. Fix every item under Status until all are ✓.
    On Android 13 or later, Accessibility needs one extra step first: App info → ⋮ → Allow restricted settings.
 5. Open Remote devices, tap Add, and scan the QR with Famiro.
-6. Lock and unlock need a one-time purchase of ¥3,000, with unlimited use: on the hub, open Account & payment and tap Buy. Checking the status is free.
+6. Lock and unlock are free until 2027/06/30. After that they need a one-time purchase of ¥3,000, with unlimited use: on the hub, open Account & payment and tap Buy. Checking the status is free.
 
 ## Updates
 
@@ -40,4 +40,4 @@ Commands are end-to-end encrypted between your phones and your hub. Our relay on
 
 Famiro is not made, endorsed or supported by LIXIL. LIXIL, FamiLock and MyEntrance are LIXIL's trademarks.
 
-[Terms of Use](/terms) · [Privacy Policy](/privacy) · [特定商取引法に基づく表記](https://sugulabs.com/legal/tokushoho) · support@sugulabs.com
+[Terms of Use](/terms) · [Privacy Policy](/privacy) · [特定商取引法に基づく表記](https://zuno8.com/legal/tokushoho) · support@zuno8.com

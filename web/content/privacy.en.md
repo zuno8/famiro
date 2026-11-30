@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 24, 2026
+Last updated: November 30, 2026
 
 This policy explains what the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Sugu Labs ("we"), handle and why.
 
@@ -20,21 +20,22 @@ Uninstalling an app removes its locally stored app data, subject to Android's ba
 
 ## 3. What passes through our relay
 
-- **Encrypted messages.** Commands, replies and pairing messages are stored on our relay as ciphertext. Each message has an expiry of no more than 10 minutes from creation. The recipient deletes the message from the relay after reading it. Unread messages are automatically removed after expiry through our cleanup process, typically within 24 hours after expiry.
-- **Anonymous sign-in ID.** Each app installation receives a randomly generated identifier through Firebase Authentication. It is not associated with a name, email address or phone number. It is used to authenticate the app to our relay and prevent unauthorized use.
+- **Encrypted messages.** Commands and replies are stored on our relay as ciphertext. Each paired phone has one slot for its commands and one for its replies; the latest encrypted message stays in a slot until the next one replaces it. With each message we store the date and how many messages were written to that slot that day, to enforce a daily limit. When a phone is removed from the hub, its slots are deleted. A pairing request is stored as ciphertext for no more than 10 minutes.
+- **Relay sign-in.** Our server gives the hub owner's account and each paired phone a sign-in for the relay. A phone's sign-in carries a random identifier derived from its encryption key and a random household identifier; it is not associated with a name, email address or phone number. It is used to let each device reach only its own messages and to prevent unauthorized use.
+- **Bot check.** When the hub is set up and when a phone looks up a typed pairing code, Cloudflare Turnstile checks that a person, not a script, is using it. Cloudflare processes information about the browser or device for this check under its own privacy policy.
 
-- **Pairing record.** When a phone pairs with a hub, the hub records the phone type (iPhone, Android or other) and the date, with a random household identifier. We use this only to decide which platforms to support.
+- **Pairing record.** When a phone pairs with a hub, our server records the phone type (iPhone, Android or other) and the date, with a random household identifier. We use this only to decide which platforms to support.
 
 ## 4. Account and payment
 
 - **Account.** The hub owner creates an account in Famiro Hub with an email address and a password, through Firebase Authentication.
 - **Payment.** Payments are processed by Stripe. We receive the purchase record (email address, amount, date and the household identifier of the hub that uses it). We never receive your card details.
-- **License check.** Famiro Hub asks our license server once a day whether its purchase is still active. The server checks the purchase with Stripe and keeps no copy.
+- **License check.** Famiro Hub asks our server for its license when the owner signs in, after a purchase, and once a day while lock and unlock are free or not yet activated. The server checks the purchase with Stripe and keeps no copy.
 - **Updates.** Famiro Hub asks GitHub once a day for the latest version. GitHub receives the hub's IP address.
 
 ## 5. Security logs
 
-Security logs include anonymous IDs, timestamps and IP addresses associated with sign-ins and relay writes. We retain these logs for up to 365 days for security and abuse investigation, after which they are deleted.
+Security logs include sign-in identifiers, timestamps and IP addresses associated with sign-ins and relay writes. We retain these logs for up to 365 days for security and abuse investigation, after which they are deleted.
 
 ## 6. What the hub reads
 
@@ -50,7 +51,7 @@ We do not sell your personal data or use it for advertising. We do not share dat
 
 ## 8. Where data is processed
 
-famiro uses Google Firebase, including Cloud Firestore and Firebase Authentication, hosted on Google Cloud infrastructure. Relay data is stored in the Tokyo region. Google processes data on our behalf to provide these services. Payments are processed by Stripe, and our license server runs on Cloudflare.
+famiro uses Google Firebase, including Cloud Firestore and Firebase Authentication, hosted on Google Cloud infrastructure. Relay data is stored in the Tokyo region. Google processes data on our behalf to provide these services. Our server runs on Google Cloud Run in the Tokyo region. Payments are processed by Stripe, and the bot check by Cloudflare.
 
 ## 9. Children
 
@@ -60,7 +61,7 @@ famiro is not directed at children under 13.
 
 You can revoke a phone's access by removing it from the hub's paired-device list. You can delete your account in Famiro Hub. We keep purchase records for as long as tax law requires. You can stop using famiro by uninstalling the apps. Uninstalling alone may not revoke a phone that is still paired with the hub.
 
-Because we do not hold names or contact details, we usually cannot identify which anonymous ID belongs to you. If you have a privacy-related request, contact us and we will help as far as we can.
+Because we do not hold names or contact details, we usually cannot identify which phone's identifier belongs to you. If you have a privacy-related request, contact us and we will help as far as we can.
 
 ## 11. Changes
 
@@ -69,4 +70,4 @@ We will post any changes to this policy here with an updated date and announce s
 ## 12. Contact
 
 Sugu Labs  
-support@sugulabs.com
+support@zuno8.com
