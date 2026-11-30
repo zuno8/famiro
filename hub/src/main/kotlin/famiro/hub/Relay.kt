@@ -2,23 +2,22 @@ package famiro.hub
 
 import android.util.Log
 import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Source
 import famiro.core.Mailbox
 import famiro.core.SlotCount
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import famiro.core.SlotRefused
+import famiro.core.SlotStore
+import famiro.core.SlotWriter
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Date
 
-class Relay(private val db: FirebaseFirestore, private val homeId: String) {
-    private val counts = mutableMapOf<String, SlotCount?>()
-    private val writing = Mutex()
+class Relay(private val db: FirebaseFirestore, private val homeId: String) : SlotStore {
+    private val slots = SlotWriter(this) { today() }
 
     fun onCommand(clientId: String, handle: (String) -> Unit): ListenerRegistration =
         listen(Mailbox.command(homeId, clientId), handle)
@@ -27,16 +26,8 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
         listen(Mailbox.pairing(homeId), handle)
 
     suspend fun reply(clientId: String, envelope: String) {
-        writing.withLock {
-            val ref = doc(Mailbox.reply(homeId, clientId))
-            val known = if (counts.containsKey(ref.id)) counts[ref.id] else stored(ref)
-            try {
-                write(ref, envelope, known)
-            } catch (e: FirebaseFirestoreException) {
-                if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
-                write(ref, envelope, stored(ref))
-            }
-        }
+        val id = Mailbox.reply(homeId, clientId)
+        if (!slots.write(id, envelope)) Log.w(TAG, "daily write limit reached for $id")
     }
 
     suspend fun offer(id: String, sealed: String) {
@@ -48,30 +39,27 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) {
     }
 
     suspend fun clear(clientId: String) {
-        writing.withLock {
-            doc(Mailbox.command(homeId, clientId)).delete().await()
-            doc(Mailbox.reply(homeId, clientId)).delete().await()
-            counts.remove(Mailbox.reply(homeId, clientId))
-        }
+        doc(Mailbox.command(homeId, clientId)).delete().await()
+        doc(Mailbox.reply(homeId, clientId)).delete().await()
+        slots.forget(Mailbox.reply(homeId, clientId))
     }
 
     suspend fun stat(home: String, platform: String) {
         db.collection(Mailbox.STATS).document().set(mapOf("home" to home, "platform" to platform, "day" to today())).await()
     }
 
-    private suspend fun write(ref: DocumentReference, envelope: String, last: SlotCount?) {
-        val next = SlotCount.next(last, today())
-        if (next == null) {
-            Log.w(TAG, "daily write limit reached for ${ref.id}")
-            return
-        }
-        ref.set(next.fields(envelope)).await()
-        counts[ref.id] = next
+    override suspend fun count(id: String): SlotCount? {
+        val snapshot = doc(id).get(Source.SERVER).await()
+        return SlotCount.of(snapshot.getString("day"), snapshot.getLong("n"))
     }
 
-    private suspend fun stored(ref: DocumentReference): SlotCount? {
-        val snapshot = ref.get(Source.SERVER).await()
-        return SlotCount.of(snapshot.getString("day"), snapshot.getLong("n")).also { counts[ref.id] = it }
+    override suspend fun write(id: String, fields: Map<String, Any>) {
+        try {
+            doc(id).set(fields).await()
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) throw SlotRefused(e)
+            throw e
+        }
     }
 
     private fun today(): String = LocalDate.now(ZoneOffset.UTC).toString()
