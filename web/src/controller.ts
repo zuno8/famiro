@@ -1,15 +1,9 @@
+import * as api from './api';
 import { generateKeyPair } from './core/crypto';
-import {
-  codeMailboxId,
-  normalizeCode,
-  openCodeOffer,
-  type PairingOffer,
-  pairingRequest,
-  parseOffer,
-} from './core/pairing';
+import { codeId, normalizeCode, openCodeOffer, type PairingOffer, pairingRequest, parseOffer } from './core/pairing';
 import { ClientSession } from './core/session';
 import { Backoff, HubClock } from './core/time';
-import { type DoorState, ErrorCode, Mailbox, type Op, type Reply } from './core/wire';
+import { type DoorState, ErrorCode, type Op, type Reply } from './core/wire';
 import { deviceName, platform } from './device';
 import * as relay from './relay';
 import * as store from './store';
@@ -120,14 +114,15 @@ export class Controller {
     this.pair(offer);
   };
 
-  pairWithCode = async (input: string) => {
+  pairWithCode = async (input: string, turnstile: string) => {
     if (this.state.busy) return;
     const code = normalizeCode(input);
     if (!code) return this.set({ problem: 'bad_code' });
     this.set({ busy: true, problem: null });
     let offer: PairingOffer | null;
     try {
-      const sealed = await relay.read(codeMailboxId(code));
+      const answer = await api.offer(codeId(code), turnstile);
+      const sealed = typeof answer.body.sealed === 'string' ? answer.body.sealed : null;
       offer = sealed ? openCodeOffer(sealed, code) : null;
     } catch {
       return this.set({ busy: false, problem: 'network' });
@@ -143,7 +138,11 @@ export class Controller {
     this.set({ busy: true, problem: null });
     let ack: Reply | null;
     try {
-      await relay.put(Mailbox.pairing(offer.homeId), pairingRequest(offer, keys, await deviceName(), platform()));
+      const request = pairingRequest(offer, keys, await deviceName(), platform());
+      const answer = await api.pair(offer.pass, offer.homeId, request, platform());
+      if (typeof answer.body.token !== 'string') return this.set({ busy: false, problem: 'code_not_found' });
+      this.pause();
+      await relay.signIn(answer.body.token);
       ack = await this.firstReply(session.replyId, PAIR_TIMEOUT_MS, (text) => session.reply(text, 0));
     } catch {
       return this.set({ busy: false, problem: 'network' });
@@ -184,9 +183,16 @@ export class Controller {
   private listen() {
     const paired = this.paired;
     if (!paired || this.unlisten) return;
-    const unlisten = relay.listen(this.session(paired).replyId, (text) => {
-      for (const deliver of this.waiting) deliver(text);
-    });
+    const unlisten = relay.listen(
+      this.session(paired).replyId,
+      (text) => {
+        for (const deliver of this.waiting) deliver(text);
+      },
+      (error) => {
+        if (this.unlisten === unlisten) this.unlisten = null;
+        if (relay.refused(error)) this.forget();
+      }
+    );
     this.unlisten = unlisten;
     unlisten.catch(() => {
       if (this.unlisten === unlisten) this.unlisten = null;
@@ -201,7 +207,8 @@ export class Controller {
     let reply: Reply | null;
     try {
       reply = await this.send(paired, op);
-    } catch {
+    } catch (error) {
+      if (relay.refused(error)) return this.forget();
       this.silence.fail();
       return this.set({ ...this.applied(null), problem: 'network' });
     }
@@ -273,6 +280,7 @@ export class Controller {
 
   private async forget() {
     this.pause();
+    await relay.signOut().catch(() => undefined);
     await store.forget();
     this.paired = null;
     this.state = { ...initial, loading: false, problem: 'revoked' };

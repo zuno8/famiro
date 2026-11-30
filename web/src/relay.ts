@@ -1,46 +1,48 @@
 import { type FirebaseApp, initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
+import { type Auth, signOut as authSignOut, getAuth, signInWithCustomToken } from 'firebase/auth';
 import {
   doc,
   type Firestore,
   FirestoreError,
-  getDoc,
   getDocFromServer,
   getFirestore,
   onSnapshot,
   setDoc,
-  Timestamp,
 } from 'firebase/firestore';
 import { config } from './config';
 import { Mailbox, nextSlotCount, type SlotCount, utcDay } from './core/wire';
 
-let ready: Promise<Firestore> | null = null;
+let ready: Promise<{ db: Firestore; auth: Auth }> | null = null;
 const counts = new Map<string, SlotCount | null>();
 let writing: Promise<unknown> = Promise.resolve();
 
-function firestore(): Promise<Firestore> {
+function firebase(): Promise<{ db: Firestore; auth: Auth }> {
   ready ??= connect();
   return ready;
 }
 
-async function connect(): Promise<Firestore> {
+async function connect(): Promise<{ db: Firestore; auth: Auth }> {
   const app: FirebaseApp = initializeApp({ projectId: config.projectId, apiKey: config.apiKey, appId: config.appId });
   const auth = getAuth(app);
   await auth.authStateReady();
-  if (!auth.currentUser) await signInAnonymously(auth);
-  return getFirestore(app, config.database);
+  return { db: getFirestore(app, config.database), auth };
 }
 
-const ref = async (id: string) => doc(await firestore(), Mailbox.collection, id);
+const ref = async (id: string) => doc((await firebase()).db, Mailbox.collection, id);
 
-export async function put(id: string, text: string): Promise<void> {
-  await setDoc(await ref(id), { env: text, expireAt: Timestamp.fromMillis(Date.now() + Mailbox.ttlMs) });
+/** Signs in with the relay token famiro-api gave for the pairing pass, replacing any earlier sign-in. */
+export async function signIn(token: string): Promise<void> {
+  counts.clear();
+  await signInWithCustomToken((await firebase()).auth, token);
 }
 
-export async function read(id: string): Promise<string | null> {
-  const snapshot = await getDoc(await ref(id));
-  return snapshot.exists() ? ((snapshot.get('env') as string | undefined) ?? null) : null;
+export async function signOut(): Promise<void> {
+  counts.clear();
+  await authSignOut((await firebase()).auth);
 }
+
+export const refused = (error: unknown): boolean =>
+  error instanceof FirestoreError && error.code === 'permission-denied';
 
 export function send(id: string, text: string, nowMs: number): Promise<boolean> {
   const next = writing.then(() => writeSlot(id, text, utcDay(nowMs)));

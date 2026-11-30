@@ -6,10 +6,15 @@ import type { Reply } from './core/wire';
 import type { Paired } from './store';
 
 const relay = vi.hoisted(() => ({
-  put: vi.fn(),
-  read: vi.fn(),
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  refused: vi.fn(),
   send: vi.fn(),
   listen: vi.fn(),
+}));
+const api = vi.hoisted(() => ({
+  pair: vi.fn(),
+  offer: vi.fn(),
 }));
 const store = vi.hoisted(() => ({
   loadPaired: vi.fn(),
@@ -21,6 +26,7 @@ const store = vi.hoisted(() => ({
   saveOffset: vi.fn(),
 }));
 vi.mock('./relay', () => relay);
+vi.mock('./api', () => api);
 vi.mock('./store', () => store);
 
 const { Controller } = await import('./controller');
@@ -51,7 +57,9 @@ beforeEach(() => {
   store.forget.mockResolvedValue(undefined);
   store.offset.mockResolvedValue(0);
   store.saveOffset.mockResolvedValue(undefined);
-  relay.put.mockResolvedValue(undefined);
+  relay.signIn.mockResolvedValue(undefined);
+  relay.signOut.mockResolvedValue(undefined);
+  relay.refused.mockImplementation((error: unknown) => error === 'refused');
   relay.listen.mockImplementation(async (_id: string, onMessage: (text: string) => void) => {
     listeners.add(onMessage);
     return () => listeners.delete(onMessage);
@@ -87,7 +95,7 @@ describe('Controller', () => {
     store.loadPaired.mockResolvedValue(null);
     const controller = await started();
     expect(controller.current).toMatchObject({ loading: false, paired: false });
-    expect(relay.put).not.toHaveBeenCalled();
+    expect(relay.send).not.toHaveBeenCalled();
   });
 
   it('asks for the status on start and shows the reply', async () => {
@@ -259,8 +267,41 @@ describe('Controller', () => {
   it('rejects a malformed hub code without asking the relay', async () => {
     store.loadPaired.mockResolvedValue(null);
     const controller = await started();
-    await controller.pairWithCode('?');
+    await controller.pairWithCode('?', 'turnstile');
     expect(controller.current.problem).toBe('bad_code');
-    expect(relay.read).not.toHaveBeenCalled();
+    expect(api.offer).not.toHaveBeenCalled();
+  });
+
+  it('forgets the pairing when the relay refuses this phone', async () => {
+    const controller = await started();
+    relay.send.mockRejectedValueOnce('refused');
+    controller.refresh();
+    await settle();
+    expect(store.forget).toHaveBeenCalled();
+    expect(relay.signOut).toHaveBeenCalled();
+    expect(controller.current).toMatchObject({ paired: false, problem: 'revoked' });
+  });
+
+  it('pairs with the pass from the QR and signs in with the token', async () => {
+    store.loadPaired.mockResolvedValue(null);
+    const controller = await started();
+    api.pair.mockResolvedValue({ ok: true, body: { token: 'relay-token' } });
+    relay.listen.mockImplementation(async (_id: string, onMessage: (text: string) => void) => {
+      const ack = JSON.stringify(
+        new Channel(paired.keys, paired.homeId, paired.hubPublic).seal(
+          'h2c',
+          utf8(JSON.stringify({ seq: 0, result: 'ok', state: 'unknown', ts: 0 }))
+        )
+      );
+      queueMicrotask(() => onMessage(ack));
+      return () => undefined;
+    });
+    controller.pairWithLink(
+      `famiro://pair?h=${paired.homeId}&k=${encode(hub.publicKey)}&s=${encode(randomBytes(16))}&p=the-pass`
+    );
+    await settle();
+    await settle();
+    expect(api.pair).toHaveBeenCalledWith('the-pass', paired.homeId, expect.any(String), expect.any(String));
+    expect(relay.signIn).toHaveBeenCalledWith('relay-token');
   });
 });

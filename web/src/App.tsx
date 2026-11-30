@@ -7,6 +7,7 @@ import { format, t } from './i18n';
 import { Icon, type IconName } from './icons';
 import { canPrompt, justInstalled, onInstallChange, promptInstall } from './install';
 import { Scanner } from './scanner';
+import { Turnstile } from './turnstile';
 
 export function App({ controller, home }: { controller: Controller; home: boolean }) {
   const [state, setState] = useState<State>(controller.current);
@@ -130,9 +131,9 @@ function PairScreen({ state, controller, home }: { state: State; controller: Con
       {scanning && <Scanner onCode={onCode} onClose={() => setScanning(false)} />}
       {entering && (
         <CodeDialog
-          onSubmit={(code) => {
+          onSubmit={(code, turnstile) => {
             setEntering(false);
-            controller.pairWithCode(code);
+            controller.pairWithCode(code, turnstile);
           }}
           onClose={() => setEntering(false)}
         />
@@ -213,14 +214,21 @@ function Steps({
   );
 }
 
-function CodeDialog({ onSubmit, onClose }: { onSubmit: (code: string) => void; onClose: () => void }) {
+function CodeDialog({
+  onSubmit,
+  onClose,
+}: {
+  onSubmit: (code: string, turnstile: string) => void;
+  onClose: () => void;
+}) {
   const [code, setCode] = useState('');
+  const [turnstile, setTurnstile] = useState('');
   return (
     <Dialog
       buttons={
         <>
           <TextButton onClick={onClose}>{t.cancel}</TextButton>
-          <TextButton disabled={!code.trim()} onClick={() => onSubmit(code)}>
+          <TextButton disabled={!code.trim() || !turnstile} onClick={() => onSubmit(code, turnstile)}>
             {t.ok}
           </TextButton>
         </>
@@ -237,6 +245,7 @@ function CodeDialog({ onSubmit, onClose }: { onSubmit: (code: string) => void; o
           onInput={(event) => setCode((event.target as HTMLInputElement).value.toUpperCase())}
         />
       </label>
+      <Turnstile onToken={setTurnstile} />
     </Dialog>
   );
 }

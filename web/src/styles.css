@@ -387,3 +387,8 @@ footer a {
 .help a {
   color: var(--accent);
 }
+
+.turnstile {
+  min-height: 65px;
+  margin-top: 12px;
+}

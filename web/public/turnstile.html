@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -12,14 +12,14 @@
   <body>
     <div id="check"></div>
     <script>
-      function start() {
+      window.start = () => {
         turnstile.render('#check', {
           sitekey: new URLSearchParams(location.search).get('k'),
-          callback: function (token) {
+          callback: (token) => {
             if (window.FamiroTurnstile) window.FamiroTurnstile.token(token);
           },
         });
-      }
+      };
     </script>
   </body>
 </html>

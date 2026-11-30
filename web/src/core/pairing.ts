@@ -60,7 +60,9 @@ export function normalizeCode(input: string): string | null {
   return cleaned;
 }
 
-export const codeMailboxId = (code: string): string => `${encode(digest(`famiro/1 code-id|${code}`).slice(0, 16))}_o`;
+export const codeId = (code: string): string => encode(digest(`famiro/1 code-id|${code}`).slice(0, 16));
+
+export const codeMailboxId = (code: string): string => `${codeId(code)}_o`;
 
 export function openCodeOffer(sealed: string, code: string): PairingOffer | null {
   const parts = sealed.split('.');
