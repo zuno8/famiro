@@ -5,10 +5,12 @@ EMULATORS = PATH="$(JAVA_HOME)/bin:$$PATH" firebase emulators:exec --project dem
 
 test:
 	./gradlew :core:test
+	cd api && go vet ./... && go test ./...
 
 test-emulator:
 	cd firestore && bun install --frozen-lockfile
 	$(EMULATORS) firestore "cd firestore && bun run test"
+	$(EMULATORS) firestore "cd api && go test ./internal/repository/"
 
 deploy-rules:
 	firebase deploy --only firestore:main --project $(ENV)
