@@ -27,6 +27,9 @@ make test-emulator             # Firestore rules and the api repository on the e
 ./gradlew :hub:assembleStagingDebug :client:assembleStagingDebug
 adb install -r hub/build/outputs/apk/staging/debug/hub-staging-debug.apk
 make deploy-rules ENV=staging
+make image                     # famiro-api image <git sha> into sugu-shared/apps (docker logged in to Artifact Registry)
+make deploy-api ENV=staging    # Cloud Run famiro-api, then moves the staging tag
+make deploy-web ENV=staging    # web build to Firebase Hosting; /api/** goes to famiro-api
 ```
 
 The `staging` and `prod` flavors differ only in their relay (Firebase) values and license key. The
@@ -48,7 +51,7 @@ Web app (`web/`, values in `web/.env.staging` / `.env.prod`, see `.env.example`)
 bun install
 bun run test && bun run lint && bun run type-check
 bun run dev                     # http://localhost:5180, pages regenerated from web/content
-MODE=prod bun run build         # dist/ for Cloudflare Pages
+MODE=prod bun run build         # dist/ for Firebase Hosting
 ```
 
 famiro-api (`api/`), settings from the environment: `GCP_PROJECT_ID`, `FIRESTORE_DATABASE_ID`,

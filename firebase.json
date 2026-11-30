@@ -7,7 +7,40 @@
     }
   ],
   "emulators": {
-    "firestore": { "port": 8180 },
-    "ui": { "enabled": false }
-  }
+    "firestore": {
+      "port": 8180
+    },
+    "ui": {
+      "enabled": false
+    }
+  },
+  "hosting": [
+    {
+      "target": "web",
+      "public": "web/dist",
+      "ignore": [
+        "**/.*"
+      ],
+      "rewrites": [
+        {
+          "source": "/api/**",
+          "run": {
+            "serviceId": "famiro-api",
+            "region": "asia-northeast1"
+          }
+        }
+      ],
+      "headers": [
+        {
+          "source": "/sw.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

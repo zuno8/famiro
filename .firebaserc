@@ -9,12 +9,22 @@
         "main": [
           "famiro"
         ]
+      },
+      "hosting": {
+        "web": [
+          "sugu-famiro-staging"
+        ]
       }
     },
     "sugu-famiro-prod": {
       "firestore": {
         "main": [
           "(default)"
+        ]
+      },
+      "hosting": {
+        "web": [
+          "sugu-famiro-prod"
         ]
       }
     },
