@@ -1,6 +1,8 @@
 package famiro.cli
 
 import famiro.core.Mailbox
+import famiro.core.SlotCount
+import famiro.core.SlotRefused
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -64,12 +66,37 @@ class FirestoreRest(project: String, private val apiKey: String, database: Strin
         return json(response.body())["fields"]?.jsonObject?.get("env")?.jsonObject?.get("stringValue")?.jsonPrimitive?.content
     }
 
-    fun take(session: Session, id: String): String? {
+    fun count(session: Session, id: String): SlotCount? {
         val response = http.send(authed(session, id).GET().build(), HttpResponse.BodyHandlers.ofString())
         if (response.statusCode() == 404) return null
         if (response.statusCode() != 200) throw RestException("GET ${response.statusCode()}: ${response.body()}")
-        send(authed(session, id).DELETE().build())
-        return json(response.body())["fields"]?.jsonObject?.get("env")?.jsonObject?.get("stringValue")?.jsonPrimitive?.content
+        val fields = json(response.body())["fields"]?.jsonObject ?: return null
+        return SlotCount.of(
+            fields["day"]?.jsonObject?.get("stringValue")?.jsonPrimitive?.content,
+            fields["n"]?.jsonObject?.get("integerValue")?.jsonPrimitive?.content?.toLongOrNull(),
+        )
+    }
+
+    fun write(session: Session, id: String, fields: Map<String, Any>) {
+        val doc = buildJsonObject {
+            putJsonObject("fields") {
+                fields.forEach { (name, value) ->
+                    putJsonObject(name) {
+                        when (value) {
+                            is Int -> put("integerValue", value.toString())
+                            else -> put("stringValue", value.toString())
+                        }
+                    }
+                }
+            }
+        }
+        val request = authed(session, id)
+            .header("Content-Type", "application/json")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(doc.toString()))
+            .build()
+        val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() == 403) throw SlotRefused()
+        if (response.statusCode() !in 200..299) throw RestException("PATCH ${response.statusCode()}: ${response.body()}")
     }
 
     private fun authed(session: Session, id: String): HttpRequest.Builder =

@@ -14,6 +14,7 @@ data class ClientState(
     val home: String,
     val hubKey: String,
     val seq: Long = 0,
+    val offset: Long = 0,
 )
 
 class StateFile(private val file: File) {

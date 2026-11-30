@@ -6,6 +6,8 @@ import com.google.zxing.client.j2se.BufferedImageLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import famiro.core.B64
 import famiro.core.ClientSession
+import famiro.core.ErrorCode
+import famiro.core.HubClock
 import famiro.core.KeyPair
 import famiro.core.License
 import famiro.core.LicenseClaims
@@ -17,7 +19,13 @@ import famiro.core.PairingOffer
 import famiro.core.Platform
 import famiro.core.Reply
 import famiro.core.ResultCode
+import famiro.core.SlotCount
+import famiro.core.SlotStore
+import famiro.core.SlotWriter
+import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Base64
 import javax.imageio.ImageIO
 import kotlin.system.exitProcess
@@ -29,7 +37,8 @@ private const val USAGE = """usage:
 
 env: FAMIRO_PROJECT, FAMIRO_DATABASE, FAMIRO_API_KEY, FAMIRO_STATE (default ~/.famiro/client.json)"""
 
-private const val REPLY_TIMEOUT_MS = 150_000L
+private const val REPLY_TIMEOUT_MS = 15_000L
+private const val PAIR_TIMEOUT_MS = 5 * 60_000L
 private const val POLL_MS = 1_000L
 
 fun main(args: Array<String>) {
@@ -61,7 +70,8 @@ private fun pair(rest: FirestoreRest, stateFile: StateFile, source: String, name
     stateFile.save(state)
     rest.put(firebase, Mailbox.pairing(offer.homeId), ClientSession.pairingRequest(offer, keys, name, Platform.OTHER))
     println("waiting for the hub to confirm…")
-    val ack = awaitReply(rest, firebase, session(state), 0) ?: fail("no confirmation from the hub")
+    val ack = awaitReply(rest, firebase, session(state), 0, PAIR_TIMEOUT_MS) ?: fail("no confirmation from the hub")
+    stateFile.save(state.copy(offset = HubClock().apply { learn(ack, System.currentTimeMillis()) }.offsetMs))
     println(if (ack.result == ResultCode.OK) "paired" else "pairing failed")
 }
 
@@ -75,21 +85,69 @@ private fun license(rest: FirestoreRest, stateFile: StateFile, keyFile: File) {
 private fun send(rest: FirestoreRest, stateFile: StateFile, op: Op, license: String? = null) {
     val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
     val firebase = rest.refresh(saved.uid, saved.refreshToken)
-    val seq = ClientSession.nextSeq(saved.seq, System.currentTimeMillis())
-    val state = saved.copy(refreshToken = firebase.refreshToken, seq = seq)
-    stateFile.save(state)
-    val session = session(state)
-    rest.put(firebase, session.commandId, session.command(op, seq, System.currentTimeMillis(), license = license))
-    val reply = awaitReply(rest, firebase, session, seq) ?: fail("no reply from the hub")
-    val paid = if (reply.paid) "paid" else "unpaid"
-    println(listOfNotNull(reply.state.name.lowercase(), reply.error, paid, reply.hub?.let { "hub $it" }, reply.update?.let { "update $it" }).joinToString(" · "))
+    stateFile.save(saved.copy(refreshToken = firebase.refreshToken))
+    val clock = HubClock(saved.offset)
+    val slots = SlotWriter(RestSlots(rest, firebase)) { utcDay(clock.now(System.currentTimeMillis())) }
+    val first = exchange(rest, firebase, stateFile, slots, clock, op, license)
+    val reply = (if (first?.error == ErrorCode.STALE) exchange(rest, firebase, stateFile, slots, clock, op, license) else first)
+        ?: fail("no reply from the hub")
+    val paid = when {
+        !reply.paid -> "unpaid"
+        reply.until != null -> "free until ${reply.until}"
+        else -> "paid"
+    }
+    println(
+        listOfNotNull(
+            reply.state.name.lowercase(),
+            reply.error,
+            reply.retry?.let { "retry in ${it}s" },
+            paid,
+            reply.hub?.let { "hub $it" },
+            reply.update?.let { "update $it" },
+        ).joinToString(" · "),
+    )
     if (reply.error != null) exitProcess(2)
 }
 
-private fun awaitReply(rest: FirestoreRest, firebase: Session, session: ClientSession, seq: Long): Reply? {
-    val deadline = System.currentTimeMillis() + REPLY_TIMEOUT_MS
+private fun exchange(
+    rest: FirestoreRest,
+    firebase: Session,
+    stateFile: StateFile,
+    slots: SlotWriter,
+    clock: HubClock,
+    op: Op,
+    license: String?,
+): Reply? {
+    val saved = stateFile.load() ?: fail("not paired; run: famiro pair …")
+    val seq = ClientSession.nextSeq(saved.seq, System.currentTimeMillis())
+    stateFile.save(saved.copy(seq = seq))
+    val session = session(saved)
+    val command = session.command(op, seq, clock.now(System.currentTimeMillis()), license = license)
+    if (!runBlocking { slots.write(session.commandId, command) }) fail("daily command limit reached")
+    val reply = awaitReply(rest, firebase, session, seq) ?: return null
+    clock.learn(reply, System.currentTimeMillis())
+    stateFile.load()?.let { stateFile.save(it.copy(offset = clock.offsetMs)) }
+    return reply
+}
+
+private class RestSlots(private val rest: FirestoreRest, private val firebase: Session) : SlotStore {
+    override suspend fun count(id: String): SlotCount? = rest.count(firebase, id)
+
+    override suspend fun write(id: String, fields: Map<String, Any>) = rest.write(firebase, id, fields)
+}
+
+private fun utcDay(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toString()
+
+private fun awaitReply(
+    rest: FirestoreRest,
+    firebase: Session,
+    session: ClientSession,
+    seq: Long,
+    timeoutMs: Long = REPLY_TIMEOUT_MS,
+): Reply? {
+    val deadline = System.currentTimeMillis() + timeoutMs
     while (System.currentTimeMillis() < deadline) {
-        val reply = rest.take(firebase, session.replyId)?.let { session.reply(it, seq) }
+        val reply = rest.read(firebase, session.replyId)?.let { session.reply(it, seq) }
         if (reply != null) return reply
         Thread.sleep(POLL_MS)
     }
