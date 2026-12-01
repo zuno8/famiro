@@ -14,14 +14,18 @@ class MyEntranceScreen(private val service: AccessibilityService) : LockScreen {
 
     override suspend fun open(): Boolean {
         launch(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (lockViewWithin(LAUNCH_WAIT_MS)) return true
         repeat(BACK_OUT_TRIES) {
-            delay(1_500)
-            if (lockViewUp()) return true
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            if (lockViewWithin(BACK_WAIT_MS)) return true
         }
         launch(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        repeat(RELAUNCH_TRIES) {
-            delay(1_000)
+        return lockViewWithin(RELAUNCH_WAIT_MS)
+    }
+
+    private suspend fun lockViewWithin(ms: Long): Boolean {
+        repeat((ms / POLL_MS).toInt()) {
+            delay(POLL_MS)
             if (lockViewUp()) return true
         }
         return false
@@ -80,8 +84,11 @@ class MyEntranceScreen(private val service: AccessibilityService) : LockScreen {
         private const val LAUNCH_ACTIVITY = "$PACKAGE.controller.activity.WelcomeActivity"
         private const val ID_STATUS = "lockStatusText"
         private const val ID_BUTTON = "lockChangeBtn"
-        private const val BACK_OUT_TRIES = 8
-        private const val RELAUNCH_TRIES = 20
+        private const val POLL_MS = 250L
+        private const val LAUNCH_WAIT_MS = 3_000L
+        private const val BACK_WAIT_MS = 1_500L
+        private const val BACK_OUT_TRIES = 3
+        private const val RELAUNCH_WAIT_MS = 4_000L
 
         fun installed(context: Context): Boolean = try {
             context.packageManager.getPackageInfo(PACKAGE, 0)
