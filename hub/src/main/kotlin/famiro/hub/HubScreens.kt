@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
 import famiro.core.FreePeriod
-import famiro.ui.FreeLine
 import java.time.LocalDate
 import java.time.ZoneOffset
 import famiro.core.ErrorCode
@@ -345,15 +344,6 @@ fun HubHome(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
             DoorStrip(door)
-            val free = until?.takeIf { paid }
-            Box(Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
-                if (free != null) {
-                    FreeLine(
-                        text = stringResource(R.string.free_until, FreePeriod.display(free)),
-                        ending = FreePeriod.endingSoon(free, LocalDate.now(ZoneOffset.UTC)),
-                    )
-                }
-            }
             Spacer(Modifier.height(16.dp))
             DevicesCard(deviceCount, checks.ready, devices, onToggle = onDevices)
             SectionTitle(stringResource(R.string.status))
@@ -373,12 +363,18 @@ fun HubHome(
                     null,
                 )
                 RowDivider()
+                val free = until?.takeIf { paid }
                 StatusRow(
                     R.string.activation,
-                    stringResource(if (paid) R.string.active else R.string.paid_hint),
+                    when {
+                        free != null -> stringResource(R.string.free_until, FreePeriod.display(free))
+                        paid -> stringResource(R.string.active)
+                        else -> stringResource(R.string.paid_hint)
+                    },
                     paid,
                     null,
                     optional = true,
+                    hintColor = free?.let { if (FreePeriod.endingSoon(it, LocalDate.now(ZoneOffset.UTC))) palette.ending else palette.free },
                 )
 
             }
@@ -449,7 +445,7 @@ internal fun RowDivider() {
 }
 
 @Composable
-private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)?, optional: Boolean = false) {
+private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)?, optional: Boolean = false, hintColor: Color? = null) {
     val palette = LocalPalette.current
     val actionable = !ok && onFix != null
     Row(
@@ -479,7 +475,7 @@ private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Text(hint, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
+            Text(hint, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = hintColor ?: palette.muted)
         }
         if (actionable) {
             Spacer(Modifier.width(6.dp))
