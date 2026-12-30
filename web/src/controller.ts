@@ -31,6 +31,8 @@ export interface State {
   until: string | null;
   update: string | null;
   held: boolean;
+  hub: string | null;
+  lastReply: number | null;
 }
 
 const REPLY_TIMEOUT_MS = 15_000;
@@ -47,6 +49,8 @@ const initial: State = {
   until: null,
   update: null,
   held: false,
+  hub: null,
+  lastReply: null,
 };
 
 const problemOf = (code: string): Problem => {
@@ -84,7 +88,7 @@ export class Controller {
   async start(): Promise<void> {
     this.paired = await store.loadPaired();
     this.clock.offsetMs = await store.offset();
-    this.set({ loading: false, paired: this.paired !== null });
+    this.set({ loading: false, paired: this.paired !== null, lastReply: await store.lastReply() });
     if (this.paired) this.resume();
   }
 
@@ -260,8 +264,9 @@ export class Controller {
   }
 
   private async learn(reply: Reply) {
-    this.clock.learn(reply, Date.now());
-    await store.saveOffset(this.clock.offsetMs);
+    const now = Date.now();
+    this.clock.learn(reply, now);
+    await store.saveReply(this.clock.offsetMs, now);
   }
 
   private applied(reply: Reply | null): Partial<State> {
@@ -272,6 +277,8 @@ export class Controller {
       paid: reply?.paid ?? this.state.paid,
       until: reply ? (reply.until ?? null) : this.state.until,
       update: reply ? (reply.update ?? null) : this.state.update,
+      hub: reply?.hub ?? this.state.hub,
+      lastReply: reply ? Date.now() : this.state.lastReply,
     };
     if (refused) return base;
     const door = reply?.state ?? 'unknown';

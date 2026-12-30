@@ -23,7 +23,8 @@ const store = vi.hoisted(() => ({
   forget: vi.fn(),
   keepStorage: vi.fn(),
   offset: vi.fn(),
-  saveOffset: vi.fn(),
+  lastReply: vi.fn(),
+  saveReply: vi.fn(),
 }));
 vi.mock('./relay', () => relay);
 vi.mock('./api', () => api);
@@ -56,7 +57,8 @@ beforeEach(() => {
   store.nextSeq.mockImplementation(async () => ++seq);
   store.forget.mockResolvedValue(undefined);
   store.offset.mockResolvedValue(0);
-  store.saveOffset.mockResolvedValue(undefined);
+  store.lastReply.mockResolvedValue(null);
+  store.saveReply.mockResolvedValue(undefined);
   relay.signIn.mockResolvedValue(undefined);
   relay.signOut.mockResolvedValue(undefined);
   relay.refused.mockImplementation((error: unknown) => error === 'refused');
@@ -189,6 +191,18 @@ describe('Controller', () => {
     expect(relay.send).not.toHaveBeenCalled();
   });
 
+  it('keeps the last reply time and hub version when the hub goes silent', async () => {
+    answer = () => ({ state: 'locked', paid: true, hub: '0.1.1' });
+    const controller = await started();
+    const { lastReply } = controller.current;
+    expect(lastReply).not.toBeNull();
+    vi.useFakeTimers();
+    answer = () => null;
+    controller.refresh();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(controller.current).toMatchObject({ problem: 'offline', lastReply, hub: '0.1.1' });
+  });
+
   it('waits 15 seconds for a reply, then shows offline', async () => {
     const controller = await started();
     vi.useFakeTimers();
@@ -224,7 +238,7 @@ describe('Controller', () => {
     const [first = 0, second = 0] = stamps;
     expect(stamps).toHaveLength(2);
     expect(second - first).toBeGreaterThanOrEqual(59_000);
-    expect(store.saveOffset).toHaveBeenCalled();
+    expect(store.saveReply).toHaveBeenCalled();
     expect(controller.current).toMatchObject({ door: 'unlocked', problem: null });
   });
 

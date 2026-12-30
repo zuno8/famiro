@@ -392,3 +392,15 @@ footer a {
   min-height: 65px;
   margin-top: 12px;
 }
+
+.version {
+  margin: auto 0 16px;
+  padding-top: 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+footer + .version {
+  margin-top: 0;
+  padding-top: 0;
+}

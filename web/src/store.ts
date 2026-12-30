@@ -13,6 +13,7 @@ interface Saved {
   privateKey: string;
   seq: number;
   offset?: number;
+  lastReply?: number;
 }
 
 const DB = 'famiro';
@@ -71,9 +72,13 @@ export async function offset(): Promise<number> {
   return (await load())?.offset ?? 0;
 }
 
-export async function saveOffset(ms: number): Promise<void> {
+export async function lastReply(): Promise<number | null> {
+  return (await load())?.lastReply ?? null;
+}
+
+export async function saveReply(offset: number, at: number): Promise<void> {
   const saved = await load();
-  if (saved) await save({ ...saved, offset: ms });
+  if (saved) await save({ ...saved, offset, lastReply: at });
 }
 
 export async function forget(): Promise<void> {

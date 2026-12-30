@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { version } from '../package.json';
 import { Dial, Dialog, Pill, TextButton } from './components';
 import type { Controller, State } from './controller';
 import { freeDisplay, freeEndingSoon } from './core/time';
@@ -31,8 +32,14 @@ export function App({ controller, home }: { controller: Controller; home: boolea
       ) : (
         <PairScreen state={state} controller={controller} home={home} />
       )}
+      <VersionLine hub={home && state.paired ? state.hub : null} />
     </main>
   );
+}
+
+function VersionLine({ hub }: { hub: string | null }) {
+  const app = format(t.versionApp, version);
+  return <p class="version">{hub ? `${app} · ${format(t.versionHub, hub)}` : app}</p>;
 }
 
 function DoorScreen({ state, controller }: { state: State; controller: Controller }) {
@@ -59,10 +66,19 @@ function DoorScreen({ state, controller }: { state: State; controller: Controlle
       </Pill>
       <div class="notes">
         {state.paid && state.until ? <FreeLine until={state.until} /> : null}
-        <p class="note">{!state.paid && state.updatedAt !== null ? t.notActivated : state.update ? t.hubUpdate : ''}</p>
+        <p class="note">{noteOf(state)}</p>
       </div>
     </section>
   );
+}
+
+function noteOf(state: State): string {
+  if (state.problem === 'offline' && state.lastReply !== null) {
+    const at = new Date(state.lastReply).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    return format(t.lastReply, at);
+  }
+  if (!state.paid && state.updatedAt !== null) return t.notActivated;
+  return state.update ? t.hubUpdate : '';
 }
 
 function FreeLine({ until }: { until: string }) {
