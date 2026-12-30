@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
         if (registered || registrationClosed) return
         key(registrationAttempt) {
             TurnstileDialog(
-                pageUrl = turnstilePage(BuildConfig.LICENSE_SERVER, BuildConfig.TURNSTILE_SITE_KEY),
+                pageUrl = turnstilePage(BuildConfig.API_URL, BuildConfig.TURNSTILE_SITE_KEY),
                 onToken = { token ->
                     lifecycleScope.launch { if (!runtime.register(token)) registrationAttempt++ }
                 },
@@ -315,7 +315,7 @@ class MainActivity : ComponentActivity() {
         if (standaloneFor != uid) {
             val store = HubStore(applicationContext, uid)
             val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, System::currentTimeMillis)
-            standalone = Activator(account, FamiroApi(BuildConfig.LICENSE_SERVER), licensing, store, License.homeHash(store.homeId))
+            standalone = Activator(account, FamiroApi(BuildConfig.API_URL), licensing, store, License.homeHash(store.homeId))
             standaloneFor = uid
         }
         return standalone

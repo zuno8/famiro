@@ -45,7 +45,7 @@ android {
             buildConfigField("String", "FIREBASE_APP_ID", relay("client.staging.firebaseAppId"))
             buildConfigField("String", "FIREBASE_API_KEY", relay("staging.firebaseApiKey"))
             buildConfigField("String", "FIRESTORE_DATABASE", relay("staging.firestoreDatabase"))
-            buildConfigField("String", "LICENSE_SERVER", relay("staging.licenseServer"))
+            buildConfigField("String", "API_URL", relay("staging.apiUrl"))
             buildConfigField("String", "TURNSTILE_SITE_KEY", relay("staging.turnstileSiteKey"))
         }
         create("prod") {
@@ -54,7 +54,7 @@ android {
             buildConfigField("String", "FIREBASE_APP_ID", relay("client.prod.firebaseAppId"))
             buildConfigField("String", "FIREBASE_API_KEY", relay("prod.firebaseApiKey"))
             buildConfigField("String", "FIRESTORE_DATABASE", relay("prod.firestoreDatabase"))
-            buildConfigField("String", "LICENSE_SERVER", relay("prod.licenseServer"))
+            buildConfigField("String", "API_URL", relay("prod.apiUrl"))
             buildConfigField("String", "TURNSTILE_SITE_KEY", relay("prod.turnstileSiteKey"))
         }
     }

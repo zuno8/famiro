@@ -46,7 +46,7 @@ class HubRuntime(
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
     private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, clock)
     val account = Account.of(context)
-    private val api = FamiroApi(BuildConfig.LICENSE_SERVER)
+    private val api = FamiroApi(BuildConfig.API_URL)
     private val homeHash = License.homeHash(store.homeId)
     val activator = Activator(account, api, licensing, store, homeHash)
     val updates = Updates(context, BuildConfig.UPDATE_URL)

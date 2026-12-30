@@ -163,7 +163,7 @@ private fun PairScreen(state: UiState, onScan: () -> Unit, onCode: (code: String
         }
         checking?.let { code ->
             TurnstileDialog(
-                pageUrl = turnstilePage(BuildConfig.LICENSE_SERVER, BuildConfig.TURNSTILE_SITE_KEY),
+                pageUrl = turnstilePage(BuildConfig.API_URL, BuildConfig.TURNSTILE_SITE_KEY),
                 onToken = { token ->
                     checking = null
                     onCode(code, token)

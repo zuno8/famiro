@@ -47,7 +47,7 @@ android {
             buildConfigField("String", "FIREBASE_API_KEY", relay("staging.firebaseApiKey"))
             buildConfigField("String", "FIRESTORE_DATABASE", relay("staging.firestoreDatabase"))
             buildConfigField("String", "TURNSTILE_SITE_KEY", relay("staging.turnstileSiteKey"))
-            buildConfigField("String", "LICENSE_SERVER", relay("staging.licenseServer"))
+            buildConfigField("String", "API_URL", relay("staging.apiUrl"))
             buildConfigField("String", "UPDATE_URL", "\"\"")
             buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"oWgNCLzIFx03lMK909HBPtSwHTUkl86PP9RJP-KwCeI\"")
         }
@@ -58,7 +58,7 @@ android {
             buildConfigField("String", "FIREBASE_API_KEY", relay("prod.firebaseApiKey"))
             buildConfigField("String", "FIRESTORE_DATABASE", relay("prod.firestoreDatabase"))
             buildConfigField("String", "TURNSTILE_SITE_KEY", relay("prod.turnstileSiteKey"))
-            buildConfigField("String", "LICENSE_SERVER", relay("prod.licenseServer"))
+            buildConfigField("String", "API_URL", relay("prod.apiUrl"))
             buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/zuno8/famiro/releases/latest\"")
             buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"sSGBD7j4n9Il6N5W_Wa6OSZLrkeD6PlWhjFHPQllQB8\"")
         }

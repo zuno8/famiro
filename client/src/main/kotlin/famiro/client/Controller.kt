@@ -38,7 +38,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
     private val store = ClientStore(context)
     private val clock = HubClock(store.offset())
     private val mailbox = MailboxClient(context) { clock.now(System.currentTimeMillis()) }
-    private val api = FamiroApi(BuildConfig.LICENSE_SERVER)
+    private val api = FamiroApi(BuildConfig.API_URL)
     private var paired: Paired? = store.paired()
     private val replies = MutableSharedFlow<String>(extraBufferCapacity = REPLY_BUFFER)
     private var listening: Job? = null

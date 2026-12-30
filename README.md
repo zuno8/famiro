@@ -41,7 +41,7 @@ famiro.staging.firebaseApiKey=<android api key>
 famiro.staging.firestoreDatabase=<database id>
 famiro.hub.staging.firebaseAppId=<hub android app id>
 famiro.client.staging.firebaseAppId=<client android app id>
-famiro.staging.licenseServer=<license server url>
+famiro.staging.apiUrl=<famiro-api url, ending in /api>
 # the same six with prod. for the prod flavor
 ```
 
