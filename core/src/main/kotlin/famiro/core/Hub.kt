@@ -13,7 +13,7 @@ class CommandHandler(
     private val homeId: String,
     private val allowlist: Allowlist,
     private val replay: ReplayGuard,
-    private val door: DoorController,
+    private val door: Door,
     private val clock: () -> Long,
     private val onOutcome: (Outcome) -> Unit = {},
     private val revoked: Allowlist = Allowlist { null },

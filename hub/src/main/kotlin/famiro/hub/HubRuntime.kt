@@ -6,7 +6,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import famiro.core.B64
 import famiro.core.CommandHandler
-import famiro.core.DoorController
+import famiro.core.Door
 import famiro.core.Envelope
 import famiro.core.FamiroApi
 import famiro.core.Licensing
@@ -35,7 +35,7 @@ class PendingPairing(val candidate: PairingCandidate)
 
 class HubRuntime(
     private val context: Context,
-    door: DoorController,
+    door: Door,
     parent: CoroutineScope,
     onOutcome: (Outcome) -> Unit,
     val accountId: String,
@@ -71,15 +71,21 @@ class HubRuntime(
 
     fun start() {
         scope.launch {
-            while (relay == null) {
+            while (true) {
                 connect()
-                if (relay == null) delay(CONNECT_RETRY_MS)
+                delay(CONNECT_RETRY_MS)
             }
         }
         scope.launch {
             while (true) {
                 updates.check()
-                if (account.state.value.verified && activator.dailyCheck) activator.sync(move = false)
+                if (account.state.value.verified && activator.dailyCheck) {
+                    try {
+                        activator.sync(move = false)
+                    } catch (e: AccountException) {
+                        Log.w(TAG, "daily license check failed", e)
+                    }
+                }
                 delay(DAILY_MS)
             }
         }
@@ -165,12 +171,21 @@ class HubRuntime(
             Log.w(TAG, "relay sign-in failed", e)
             return
         }
-        val relay = Relay(FirebaseFirestore.getInstance(Firebase.app(context), BuildConfig.FIRESTORE_DATABASE), store.homeId)
+        if (relay != null) return
+        val relay = Relay(FirebaseFirestore.getInstance(Firebase.app(context), BuildConfig.FIRESTORE_DATABASE), store.homeId, ::disconnect)
         this.relay = relay
         listeners[PAIRING] = relay.onPairing(::onPairing)
         store.clients().forEach { listenTo(relay, it.clientId) }
         _online.value = true
         Log.i(TAG, "relay online")
+    }
+
+    /** Firestore never revives a listener that failed, so all of them go and the connect loop starts over. */
+    private fun disconnect() {
+        listeners.values.forEach { it.remove() }
+        listeners.clear()
+        relay = null
+        _online.value = false
     }
 
     private fun listenTo(relay: Relay, clientId: String) {

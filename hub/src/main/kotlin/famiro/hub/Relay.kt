@@ -14,7 +14,7 @@ import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-class Relay(private val db: FirebaseFirestore, private val homeId: String) : SlotStore {
+class Relay(private val db: FirebaseFirestore, private val homeId: String, private val onLost: () -> Unit) : SlotStore {
     private val slots = SlotWriter(this) { today() }
 
     fun onCommand(clientId: String, handle: (String) -> Unit): ListenerRegistration =
@@ -48,6 +48,7 @@ class Relay(private val db: FirebaseFirestore, private val homeId: String) : Slo
         doc(id).addSnapshotListener { snapshot, error ->
             if (error != null) {
                 Log.w(TAG, "listen $id failed", error)
+                onLost()
                 return@addSnapshotListener
             }
             if (snapshot == null || !snapshot.exists() || snapshot.metadata.hasPendingWrites()) return@addSnapshotListener

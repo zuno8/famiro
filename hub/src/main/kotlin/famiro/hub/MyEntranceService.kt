@@ -2,6 +2,7 @@ package famiro.hub
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.os.RemoteException
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -13,30 +14,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/**
+ * Runs in its own process with no Google code: Android kills every process that loaded Play services
+ * when Play services updates, and may never restart an accessibility service that died that way.
+ */
 class MyEntranceService : AccessibilityService() {
     private val scope = CoroutineScope(
-        SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "hub task failed", e) },
+        SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "door task failed", e) },
     )
-    private var door: DoorController? = null
-
-    val runtime: HubRuntime? get() = runtimes.value
+    private var link: RelayLink? = null
 
     override fun onServiceConnected() {
-        if (door != null) return
+        if (link != null) return
         val controller = DoorController(AwakeScreen(MyEntranceScreen(this), this), SystemClock::elapsedRealtime)
-        door = controller
-        running.value = this
-        scope.launch {
-            Account.of(applicationContext).state.map { it.uid }.distinctUntilChanged().collect { uid ->
-                runtimes.value?.stop()
-                runtimes.value = uid?.let { HubRuntime(applicationContext, controller, scope, ::record, it).apply { start() } }
-            }
-        }
+        link = RelayLink(this, scope, door(controller)).also { it.start() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
@@ -44,32 +37,34 @@ class MyEntranceService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        running.value = null
-        runtimes.value?.stop()
-        runtimes.value = null
+        link?.stop()
         scope.cancel()
         super.onDestroy()
     }
 
-    private fun record(outcome: Outcome) {
+    private fun door(controller: DoorController) = object : IDoor.Stub() {
+        override fun run(target: String, result: IDoorResult) {
+            scope.launch {
+                val outcome = when (val state = DoorState.valueOf(target)) {
+                    DoorState.UNKNOWN -> controller.status()
+                    else -> controller.ensure(state)
+                }
+                answer(outcome, result)
+            }
+        }
+    }
+
+    private fun answer(outcome: Outcome, result: IDoorResult) {
         Log.i(TAG, "outcome ${outcome.state} ${outcome.error ?: "ok"}")
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        lastDoor.value = DoorView(
-            state = outcome.state,
-            error = outcome.error,
-            checkedAt = if (outcome.state == DoorState.UNKNOWN) null else System.currentTimeMillis(),
-        )
+        try {
+            result.done(outcome.state.name, outcome.error)
+        } catch (e: RemoteException) {
+            Log.w(TAG, "relay gone before the outcome", e)
+        }
     }
 
     companion object {
-        val lastDoor = MutableStateFlow(DoorView())
-
         private const val TAG = "famiro"
-
-        val running = MutableStateFlow<MyEntranceService?>(null)
-
-        val runtimes = MutableStateFlow<HubRuntime?>(null)
-
-        val current: MyEntranceService? get() = running.value
     }
 }

@@ -1,6 +1,7 @@
 package famiro.hub
 
 import android.content.Context
+import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.EmailAuthProvider
@@ -87,6 +88,8 @@ class Account private constructor(context: Context) {
         throw AccountException(AccountError.TOO_MANY)
     } catch (e: FirebaseAuthException) {
         throw AccountException(errorOf(e.errorCode))
+    } catch (e: FirebaseException) {
+        throw AccountException(AccountError.OTHER)
     }
 
     companion object {

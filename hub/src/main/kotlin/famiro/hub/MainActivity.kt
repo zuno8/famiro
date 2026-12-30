@@ -90,11 +90,11 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Content() {
-        val service by MyEntranceService.running.collectAsState()
-        val runtime by MyEntranceService.runtimes.collectAsState()
+        val service by RelayService.doors.collectAsState()
+        val runtime by RelayService.runtimes.collectAsState()
         val online by (runtime?.online ?: OFFLINE).collectAsState()
         val pending by (runtime?.pending ?: NO_PAIRING).collectAsState()
-        val door by MyEntranceService.lastDoor.collectAsState()
+        val door by RelayService.lastDoor.collectAsState()
         val signedIn by account.state.collectAsState()
         val activation by remember(signedIn.uid, runtime) { activator()?.state ?: NO_ACTIVATION }.collectAsState()
         val update by (runtime?.updates?.available ?: NO_UPDATE).collectAsState()
@@ -311,7 +311,7 @@ class MainActivity : ComponentActivity() {
 
     private fun activator(): Activator? {
         val uid = account.state.value.uid ?: return null
-        MyEntranceService.runtimes.value?.takeIf { it.accountId == uid }?.let { return it.activator }
+        RelayService.runtimes.value?.takeIf { it.accountId == uid }?.let { return it.activator }
         if (standaloneFor != uid) {
             val store = HubStore(applicationContext, uid)
             val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, System::currentTimeMillis)
@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
         Checks(env.myEntrance, accessibility, env.battery, env.noScreenLock, online)
 
     private fun startAdding() {
-        val runtime = MyEntranceService.current?.runtime ?: return
+        val runtime = RelayService.runtimes.value ?: return
         val env = env ?: return
         if (!checks(env, accessibility = true, online = runtime.online.value).ready) return
         lifecycleScope.launch {
@@ -422,7 +422,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopAdding() {
-        MyEntranceService.current?.runtime?.closePairing()
+        RelayService.runtimes.value?.closePairing()
         qr = null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -451,7 +451,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun remove(client: PairedClient) {
-        MyEntranceService.current?.runtime?.revoke(client)
+        RelayService.runtimes.value?.revoke(client)
         refreshDevices()
     }
 

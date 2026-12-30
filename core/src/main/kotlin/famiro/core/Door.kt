@@ -14,6 +14,11 @@ interface LockScreen {
 
 data class Outcome(val state: DoorState, val error: String? = null)
 
+interface Door {
+    suspend fun status(): Outcome
+    suspend fun ensure(target: DoorState): Outcome
+}
+
 data class DoorTiming(
     val pollMs: Long = 1_000,
     val budgetMs: Long = 12_000,
@@ -24,7 +29,7 @@ class DoorController(
     private val screen: LockScreen,
     private val clock: () -> Long,
     private val timing: DoorTiming = DoorTiming(),
-) {
+) : Door {
     private enum class Stage(val error: String) {
         OPENING(ErrorCode.APP_UNAVAILABLE),
         READING(ErrorCode.NOT_SYNCED),
@@ -33,13 +38,13 @@ class DoorController(
 
     private var lastActuation: Long? = null
 
-    suspend fun status(): Outcome = within { stage ->
+    override suspend fun status(): Outcome = within { stage ->
         if (!screen.open()) return@within Outcome(DoorState.UNKNOWN, ErrorCode.APP_UNAVAILABLE)
         stage(Stage.READING)
         Outcome(synced())
     }
 
-    suspend fun ensure(target: DoorState): Outcome {
+    override suspend fun ensure(target: DoorState): Outcome {
         require(target != DoorState.UNKNOWN)
         if (coolingDown()) return Outcome(DoorState.UNKNOWN, ErrorCode.BUSY)
         return within { stage ->
