@@ -45,7 +45,7 @@ class Controller(private val context: Context, private val scope: CoroutineScope
     private val silence = Backoff(System::currentTimeMillis)
     private var hold: Job? = null
 
-    private val _state = MutableStateFlow(UiState(paired = paired != null))
+    private val _state = MutableStateFlow(UiState(paired = paired != null, lastReply = store.lastReply()))
     val state: StateFlow<UiState> = _state
 
     fun start() {
@@ -194,8 +194,9 @@ class Controller(private val context: Context, private val scope: CoroutineScope
     }
 
     private fun learn(reply: Reply) {
-        clock.learn(reply, System.currentTimeMillis())
-        store.saveOffset(clock.offsetMs)
+        val now = System.currentTimeMillis()
+        clock.learn(reply, now)
+        store.saveReply(clock.offsetMs, now)
     }
 
     private fun deviceName(): String =

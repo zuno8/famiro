@@ -38,6 +38,14 @@ class UiStateTest {
     }
 
     @Test
+    fun lastReplyAndHubVersionSurviveSilence() {
+        val answered = shown.after(reply(DoorState.LOCKED).copy(hub = "0.1.1"), now)
+        val silent = answered.after(null, now + 5_000)
+        assertEquals("0.1.1", silent.hub)
+        assertEquals(now, silent.lastReply)
+    }
+
+    @Test
     fun noReplyMeansOfflineAndUnknownButKeepsPaidAndUpdate() {
         val next = shown.after(null, now)
         assertEquals(Problem.OFFLINE, next.problem)

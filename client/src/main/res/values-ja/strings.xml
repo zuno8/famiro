@@ -26,4 +26,7 @@
     <string name="hub_update">ハブの更新があります</string>
     <string name="terms">利用規約</string>
     <string name="privacy">プライバシー</string>
+    <string name="last_reply">最終応答 %1$s</string>
+    <string name="version_app">アプリ %1$s</string>
+    <string name="version_hub">ハブ %1$s</string>
 </resources>

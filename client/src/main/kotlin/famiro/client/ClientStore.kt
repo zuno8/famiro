@@ -34,8 +34,10 @@ class ClientStore(context: Context) {
 
     fun offset(): Long = prefs.getLong(KEY_OFFSET, 0)
 
-    fun saveOffset(ms: Long) {
-        prefs.edit().putLong(KEY_OFFSET, ms).apply()
+    fun lastReply(): Long? = prefs.getLong(KEY_LAST_REPLY, 0).takeIf { it > 0 }
+
+    fun saveReply(offsetMs: Long, at: Long) {
+        prefs.edit().putLong(KEY_OFFSET, offsetMs).putLong(KEY_LAST_REPLY, at).apply()
     }
 
     @Synchronized
@@ -51,5 +53,6 @@ class ClientStore(context: Context) {
         private const val KEY_PRIVATE = "private"
         private const val KEY_SEQ = "seq"
         private const val KEY_OFFSET = "offset"
+        private const val KEY_LAST_REPLY = "reply.last"
     }
 }

@@ -1,6 +1,7 @@
 package famiro.client
 
 import android.text.format.DateFormat
+import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -128,6 +129,7 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
             Note(state)
         }
         Spacer(Modifier.weight(1.4f))
+        VersionLine(state.hub)
     }
 }
 
@@ -180,6 +182,7 @@ private fun PairScreen(state: UiState, onScan: () -> Unit, onCode: (code: String
         )
         Spacer(Modifier.weight(1.4f))
         Footer()
+        VersionLine(hub = null)
     }
 }
 
@@ -244,9 +247,24 @@ private fun StatusLine(state: UiState) {
 }
 
 @Composable
+private fun VersionLine(hub: String?) {
+    val app = stringResource(R.string.version_app, BuildConfig.VERSION_NAME)
+    Text(
+        text = if (hub == null) app else "$app · ${stringResource(R.string.version_hub, hub)}",
+        fontSize = 13.sp,
+        textAlign = TextAlign.Center,
+        color = LocalPalette.current.muted,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+    )
+}
+
+@Composable
 private fun Note(state: UiState) {
     val until = state.until?.takeIf { state.paid }
+    val context = LocalContext.current
     val text = when {
+        state.problem == Problem.OFFLINE && state.lastReply != null ->
+            stringResource(R.string.last_reply, DateUtils.formatDateTime(context, state.lastReply, LAST_REPLY_FORMAT))
         !state.paid && state.updatedAt != null -> stringResource(R.string.not_activated)
         state.update != null -> stringResource(R.string.hub_update)
         else -> ""
@@ -305,3 +323,5 @@ private fun problemText(problem: Problem): Int = when (problem) {
     Problem.PAIR_FAILED -> R.string.error_pair
     Problem.NETWORK -> R.string.error_network
 }
+
+private const val LAST_REPLY_FORMAT = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL

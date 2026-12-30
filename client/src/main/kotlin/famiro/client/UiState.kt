@@ -16,6 +16,8 @@ data class UiState(
     val until: String? = null,
     val update: String? = null,
     val held: Boolean = false,
+    val hub: String? = null,
+    val lastReply: Long? = null,
 )
 
 fun UiState.after(reply: Reply?, now: Long): UiState {
@@ -26,6 +28,8 @@ fun UiState.after(reply: Reply?, now: Long): UiState {
         paid = reply?.paid ?: paid,
         until = if (reply == null) until else reply.until,
         update = if (reply == null) update else reply.update,
+        hub = reply?.hub ?: hub,
+        lastReply = if (reply == null) lastReply else now,
     )
     if (refused) return base
     val door = reply?.state ?: DoorState.UNKNOWN
