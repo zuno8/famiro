@@ -13,7 +13,7 @@ encrypted commands through a relay that only sees ciphertext. See [docs/protocol
 | `ui/` | Shared Compose theme, components and icons for both apps |
 | `client/` | Android client app for Google Play (iPhone uses `web/`) |
 | `web/` | Famiro, the client as an installable web app for iPhone (Preact, bun), plus the site pages (hub, guide, costs, Terms, Privacy) built from `web/content/` |
-| `api/` | famiro-api (Go, Cloud Run): Stripe Checkout, signed licenses (paid, or free until a date), and every relay sign-in (hub registration, pairing passes, phone tokens, typed-code offers, revoke) |
+| `api/` | famiro-api (Go, Cloud Run): every relay sign-in (hub registration, pairing passes, phone tokens, typed-code offers, revoke) |
 | `cli/` | Command-line client: pair from the hub's QR, then status / lock / unlock |
 | `firestore/` | Security rules for the `famiro` database, with emulator tests |
 
@@ -32,8 +32,8 @@ make deploy-api ENV=staging    # Cloud Run famiro-api, then moves the staging ta
 make deploy-web ENV=staging    # web build to Firebase Hosting; /api/** goes to famiro-api
 ```
 
-The `staging` and `prod` flavors differ only in their relay (Firebase) values and license key. The
-Firebase values are not in the repo; put your own project's in `~/.gradle/gradle.properties`:
+The `staging` and `prod` flavors differ only in their relay (Firebase) values. They
+are not in the repo; put your own project's in `~/.gradle/gradle.properties`:
 
 ```properties
 famiro.staging.firebaseProjectId=<project>
@@ -54,10 +54,8 @@ bun run dev                     # http://localhost:5180, pages regenerated from 
 MODE=prod bun run build         # dist/ for Firebase Hosting
 ```
 
-famiro-api (`api/`), settings from the environment: `GCP_PROJECT_ID`, `FIRESTORE_DATABASE_ID`,
-`PUBLIC_URL` (the origin plus `/api`), `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `LICENSE_SIGNING_KEY`
-(base64url Ed25519 seed), `TURNSTILE_SECRET_KEY`, and `FREE_UNTIL` (`YYYY-MM-DD`, empty for no free
-period):
+famiro-api (`api/`), settings from the environment: `GCP_PROJECT_ID`, `FIRESTORE_DATABASE_ID` and
+`TURNSTILE_SECRET_KEY`:
 
 ```sh
 cd api && go vet ./... && go test ./...
@@ -84,9 +82,8 @@ cli/build/install/famiro/bin/famiro status
 3. In the hub app, tap Allow background. Developer options → Stay awake; Screen lock → None;
    MyEntrance battery → Unrestricted.
 4. Create an account (email and password) on the hub's first screen and open the link in the email.
-   Every item under Status must be green before pairing or buying.
+   Every item under Status must be green before pairing.
 5. Open Remote devices and pair each phone with the QR or the code. Phones are added only at the hub.
-6. Lock and unlock: open Account & payment and buy once. Status is free.
-7. Keep the hub device on power within Bluetooth range of the door.
+6. Keep the hub device on power within Bluetooth range of the door.
 
 famiro never redistributes MyEntrance and never talks to the lock directly.

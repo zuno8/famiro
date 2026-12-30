@@ -18,7 +18,6 @@ Lock and unlock your LIXIL FamiLock from anywhere. Famiro Hub runs on a spare An
 4. Fix every item under Status until all are ✓.
    On Android 13 or later, Accessibility needs one extra step first: App info → ⋮ → Allow restricted settings.
 5. Open Remote devices, tap Add, and scan the QR with Famiro.
-6. Lock and unlock are free until 2027/06/30. After that they need a one-time purchase of ¥3,000, with unlimited use: on the hub, open Account & payment and tap Buy. Checking the status is free.
 
 ## Updates
 
@@ -26,7 +25,7 @@ When a new version is out, the hub shows "Update to …" and Famiro tells you. T
 
 ## Your account and your pairings
 
-Your paired phones are stored only on the hub device, never in your account or on our relay. Signing in to your account on another device does not show or change your pairings; it only brings your purchase with it.
+Your paired phones are stored only on the hub device, never in your account or on our relay. Signing in to your account on another device does not show or change your pairings.
 
 To move to a new hub device, install Famiro Hub there, sign in, and pair each phone again. If you still have the old device, uninstall Famiro Hub from it.
 
@@ -40,4 +39,4 @@ Commands are end-to-end encrypted between your phones and your hub. Our relay on
 
 Famiro is not made, endorsed or supported by LIXIL. LIXIL, FamiLock and MyEntrance are LIXIL's trademarks.
 
-[Terms of Use](/terms) · [Privacy Policy](/privacy) · [特定商取引法に基づく表記](https://zuno8.com/legal/tokushoho) · support@zuno8.com
+[Terms of Use](/terms) · [Privacy Policy](/privacy) · support@zuno8.com

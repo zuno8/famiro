@@ -1,6 +1,6 @@
 # Terms of Use
 
-Last updated: November 30, 2026
+Last updated: December 30, 2026
 
 These terms cover the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Sugu Labs ("we"). By using famiro, you agree to these terms.
 
@@ -27,12 +27,10 @@ Commands may fail, be delayed, execute unexpectedly or not execute at all. Statu
 
 Do not rely on famiro to determine whether your door is locked or unlocked, or as your sole means of controlling or accessing your door. Always verify the actual lock state when security matters, and keep an alternative means of access, such as a physical key.
 
-## 4. Purchase, account and refunds
+## 4. Price and account
 
-- Checking the lock status is free. Lock and unlock are free until 2027/06/30; after that they require a one-time purchase of ¥3,000 (tax included) for your account, made in Famiro Hub and paid through Stripe. There is no limit on how often you lock and unlock after the purchase.
-- One purchase activates lock and unlock on one hub at a time. You can move it to another hub, at most once every 30 days. Every phone paired with an activated hub can lock and unlock.
+- famiro is free. Nothing in the apps is for sale.
 - Your account cannot open your door from afar: a new phone can only be paired at the hub.
-- Refunds are given only when famiro does not work in your setup, for example when Famiro Hub cannot operate MyEntrance on your hub device. Refunds are not given for a change of mind. Contact us to request one.
 
 ## 5. Acceptable use
 

@@ -23,7 +23,6 @@ Famiro shows whether your LIXIL FamiLock is locked, and locks or unlocks it, fro
 - **Battery**: tap it and allow Famiro Hub to run in the background without restriction.
 - **Screen lock**: set to None, so the hub can open MyEntrance.
 - **Connection**: online for your phones. It needs Accessibility first.
-- **Lock and unlock**: active after the purchase in Account & payment. Checking the status works without it.
 
 ## Install Famiro on your phone
 
@@ -73,7 +72,6 @@ Messages in Famiro:
 - **Hub needs attention**: open Famiro Hub and fix the items under Status.
 - **Famiro Hub could not confirm the result**: the command may or may not have run. Tap Refresh, and check the door when it matters.
 - **Hub busy**: another command is running, or the last one was less than 15 seconds ago. Wait, then try again.
-- **Lock and unlock are not activated on the hub**: lock and unlock are not purchased on this hub, or the purchase moved to another hub.
 - **Removed from the hub**: this phone was removed. Pair it again at the hub.
 - **Code not found or expired**: show a new code on the hub.
 - **Not a famiro code**: scan the QR code shown by Famiro Hub.
@@ -84,24 +82,23 @@ Messages in Famiro:
 On the hub:
 
 - **Forgot password?** on the password screen sends a reset email.
-- **This purchase moved to another hub recently**: a purchase moves at most once every 30 days.
 
 If Famiro lost its pairing, for example after you cleared Safari's website data, pair it again at the hub and remove the old entry. Its "Last used" date shows which one it is.
 
 ## Move to a new hub device
 
-Install Famiro Hub on the new device, sign in, and pair each phone again. Your purchase moves with your account, at most once every 30 days. Then uninstall Famiro Hub from the old device.
+Install Famiro Hub on the new device, sign in, and pair each phone again. Then uninstall Famiro Hub from the old device.
 
 ## Sign out
 
-On the hub, open Account & payment and tap Sign out. The hub stops answering your phones until you sign in again. Your pairings come back when you do.
+On the hub, open Account and tap Sign out. The hub stops answering your phones until you sign in again. Your pairings come back when you do.
 
 ## Delete your account
 
-1. On the hub, open Account & payment, tap Delete account and enter your password.
+1. On the hub, open Account, tap Delete account and enter your password.
 2. Uninstall Famiro Hub, and delete Famiro from your phones.
 
-Deleting the account also deletes the hub's pairings and your purchase. A new account needs a new purchase. We keep purchase records for as long as tax law requires.
+Deleting the account also deletes the hub's pairings.
 
 ## Contact
 

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 30, 2026
+Last updated: December 30, 2026
 
 This policy explains what the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Sugu Labs ("we"), handle and why.
 
@@ -26,11 +26,9 @@ Uninstalling an app removes its locally stored app data, subject to Android's ba
 
 - **Pairing record.** When a phone pairs with a hub, our server records the phone type (iPhone, Android or other) and the date, with a random household identifier. We use this only to decide which platforms to support.
 
-## 4. Account and payment
+## 4. Account and updates
 
 - **Account.** The hub owner creates an account in Famiro Hub with an email address and a password, through Firebase Authentication.
-- **Payment.** Payments are processed by Stripe. We receive the purchase record (email address, amount, date and the household identifier of the hub that uses it). We never receive your card details.
-- **License check.** Famiro Hub asks our server for its license when the owner signs in, after a purchase, and once a day while lock and unlock are free or not yet activated. The server checks the purchase with Stripe and keeps no copy.
 - **Updates.** Famiro Hub asks GitHub once a day for the latest version. GitHub receives the hub's IP address.
 
 ## 5. Security logs
@@ -51,7 +49,7 @@ We do not sell your personal data or use it for advertising. We do not share dat
 
 ## 8. Where data is processed
 
-famiro uses Google Firebase, including Cloud Firestore and Firebase Authentication, hosted on Google Cloud infrastructure. Relay data is stored in the Tokyo region. Google processes data on our behalf to provide these services. Our server runs on Google Cloud Run in the Tokyo region. Payments are processed by Stripe, and the bot check by Cloudflare.
+famiro uses Google Firebase, including Cloud Firestore and Firebase Authentication, hosted on Google Cloud infrastructure. Relay data is stored in the Tokyo region. Google processes data on our behalf to provide these services. Our server runs on Google Cloud Run in the Tokyo region. The bot check is processed by Cloudflare.
 
 ## 9. Children
 
@@ -59,7 +57,7 @@ famiro is not directed at children under 13.
 
 ## 10. Your choices
 
-You can revoke a phone's access by removing it from the hub's paired-device list. You can delete your account in Famiro Hub. We keep purchase records for as long as tax law requires. You can stop using famiro by uninstalling the apps. Uninstalling alone may not revoke a phone that is still paired with the hub.
+You can revoke a phone's access by removing it from the hub's paired-device list. You can delete your account in Famiro Hub. You can stop using famiro by uninstalling the apps. Uninstalling alone may not revoke a phone that is still paired with the hub.
 
 Because we do not hold names or contact details, we usually cannot identify which phone's identifier belongs to you. If you have a privacy-related request, contact us and we will help as far as we can.
 
