@@ -47,12 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
-import famiro.core.FreePeriod
-import famiro.ui.FreeLine
 import famiro.ui.TurnstileDialog
 import famiro.ui.turnstilePage
-import java.time.LocalDate
-import java.time.ZoneOffset
 import famiro.ui.Dial
 import famiro.ui.LocalPalette
 import famiro.ui.PillButton
@@ -122,7 +118,7 @@ private fun DoorScreen(state: UiState, onToggle: () -> Unit, onRefresh: () -> Un
             PillButton(
                 text = stringResource(action),
                 color = actionColor,
-                enabled = !state.busy && !state.held && state.door != DoorState.UNKNOWN && state.paid,
+                enabled = !state.busy && !state.held && state.door != DoorState.UNKNOWN,
                 onClick = onToggle,
                 modifier = Modifier,
             )
@@ -260,30 +256,21 @@ private fun VersionLine(hub: String?) {
 
 @Composable
 private fun Note(state: UiState) {
-    val until = state.until?.takeIf { state.paid }
     val context = LocalContext.current
     val text = when {
         state.problem == Problem.OFFLINE && state.lastReply != null ->
             stringResource(R.string.last_reply, DateUtils.formatDateTime(context, state.lastReply, LAST_REPLY_FORMAT))
-        !state.paid && state.updatedAt != null -> stringResource(R.string.not_activated)
         state.update != null -> stringResource(R.string.hub_update)
         else -> ""
     }
-    Column(Modifier.padding(top = 12.dp).height(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (until != null) {
-            FreeLine(
-                text = stringResource(R.string.free_until, FreePeriod.display(until)),
-                ending = FreePeriod.endingSoon(until, LocalDate.now(ZoneOffset.UTC)),
-            )
-        }
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            textAlign = TextAlign.Center,
-            color = LocalPalette.current.muted,
-        )
-    }
+    Text(
+        text = text,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        textAlign = TextAlign.Center,
+        color = LocalPalette.current.muted,
+        modifier = Modifier.padding(top = 12.dp).height(40.dp),
+    )
 }
 
 @Composable

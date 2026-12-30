@@ -12,8 +12,6 @@ data class UiState(
     val busy: Boolean = false,
     val problem: Problem? = null,
     val updatedAt: Long? = null,
-    val paid: Boolean = false,
-    val until: String? = null,
     val update: String? = null,
     val held: Boolean = false,
     val hub: String? = null,
@@ -21,19 +19,16 @@ data class UiState(
 )
 
 fun UiState.after(reply: Reply?, now: Long): UiState {
-    val refused = reply?.error == ErrorCode.NOT_PAID
-    val base = copy(
+    val door = reply?.state ?: DoorState.UNKNOWN
+    return copy(
+        door = door,
+        updatedAt = if (door == DoorState.UNKNOWN) null else now,
         busy = false,
-        problem = if (reply == null) Problem.OFFLINE else reply.error?.takeUnless { refused }?.let(::problemOf),
-        paid = reply?.paid ?: paid,
-        until = if (reply == null) until else reply.until,
+        problem = if (reply == null) Problem.OFFLINE else reply.error?.let(::problemOf),
         update = if (reply == null) update else reply.update,
         hub = reply?.hub ?: hub,
         lastReply = if (reply == null) lastReply else now,
     )
-    if (refused) return base
-    val door = reply?.state ?: DoorState.UNKNOWN
-    return base.copy(door = door, updatedAt = if (door == DoorState.UNKNOWN) null else now)
 }
 
 private fun problemOf(code: String): Problem = when (code) {
