@@ -18,7 +18,6 @@ class CommandHandler(
     private val onOutcome: (Outcome) -> Unit = {},
     private val revoked: Allowlist = Allowlist { null },
     private val onAdmitted: (clientId: String) -> Unit = {},
-    private val licensing: Licensing? = null,
     private val version: String? = null,
     private val update: () -> String? = { null },
 ) {
@@ -34,12 +33,6 @@ class CommandHandler(
             Admission.REPLAYED -> return null
             Admission.STALE -> return seal(channel, command, Outcome(DoorState.UNKNOWN, ErrorCode.STALE))
             Admission.FRESH -> onAdmitted(envelope.client)
-        }
-        if (command.op == Op.LICENSE) {
-            return seal(channel, command, installLicense(command))
-        }
-        if (command.op != Op.STATUS && licensing?.paid == false) {
-            return seal(channel, command, Outcome(DoorState.UNKNOWN, ErrorCode.NOT_PAID))
         }
 
         val held = backoffError?.takeIf { backoff.remainingMs() > 0 }
@@ -73,12 +66,6 @@ class CommandHandler(
         }
     }
 
-    private fun installLicense(command: Command): Outcome {
-        val token = command.license ?: return Outcome(DoorState.UNKNOWN, ErrorCode.BAD_LICENSE)
-        if (licensing?.install(token) != true) return Outcome(DoorState.UNKNOWN, ErrorCode.BAD_LICENSE)
-        return Outcome(DoorState.UNKNOWN)
-    }
-
     private fun revokedReply(envelope: Envelope): Envelope? {
         val key = revoked.publicKey(envelope.client) ?: return null
         val channel = Channel.forHub(hub, homeId, key)
@@ -95,8 +82,6 @@ class CommandHandler(
             error = outcome.error,
             retry = backoff.remainingSeconds(),
             ts = clock(),
-            paid = licensing?.paid == true,
-            until = licensing?.until,
             hub = version,
             update = update(),
         )
@@ -119,7 +104,6 @@ class CommandHandler(
         Op.STATUS -> door.status()
         Op.LOCK -> door.ensure(DoorState.LOCKED)
         Op.UNLOCK -> door.ensure(DoorState.UNLOCKED)
-        Op.LICENSE -> Outcome(DoorState.UNKNOWN)
     }
 }
 

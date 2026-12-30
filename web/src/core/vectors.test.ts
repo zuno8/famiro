@@ -1,4 +1,3 @@
-import { ed25519 } from '@noble/curves/ed25519.js';
 import { describe, expect, it } from 'vitest';
 import vectors from '../../../docs/vectors.json';
 import { decode, encode } from './b64';
@@ -53,12 +52,6 @@ describe('matches the Kotlin core', () => {
     const session = new ClientSession(client, vectors.homeId, hub.publicKey);
     expect(session.reply(vectors.reply, 42)).toEqual(JSON.parse(vectors.replyPlain));
     expect(session.reply(vectors.reply, 43)).toBeNull();
-  });
-
-  it('accepts the same license signature', () => {
-    const [payload, signature] = vectors.license.split('.');
-    const publicKey = ed25519.getPublicKey(decode(vectors.licenseSeed));
-    expect(ed25519.verify(decode(signature ?? ''), decode(payload ?? ''), publicKey)).toBe(true);
   });
 });
 

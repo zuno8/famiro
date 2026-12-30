@@ -3,7 +3,7 @@
 Clients and the hub never talk directly. They exchange encrypted messages through a Firestore
 mailbox: one slot per phone and direction, holding only the latest ciphertext. Keys and the
 allowlist live only on the hub and the phones. The envelope and its crypto are unchanged from v1
-(`"v": 1`); v2 changes the mailbox, freshness and the license.
+(`"v": 1`); v2 changes the mailbox and freshness.
 
 ## Primitives
 
@@ -55,13 +55,10 @@ Command, client to hub:
 Reply, hub to client:
 
 ```json
-{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "paid": true, "until": "2027-06-30", "hub": "0.1.0", "update": "0.2.0", "retry": 30 }
+{ "seq": 42, "result": "ok" | "error", "state": "locked" | "unlocked" | "unknown", "error": "<code>", "ts": 1763870003000, "hub": "0.1.0", "update": "0.2.0", "retry": 30 }
 ```
 
-`ts` is the hub clock when it sealed the reply. `paid` (omitted when false) says the hub may lock
-and unlock today; an unpaid hub answers `status` but refuses `lock` and `unlock` with `not_paid`
-without touching the door. `until` is the last day of a free license (omitted for a paid one), so
-the phone shows "Free until" from the reply. `retry` is the seconds the hub will keep answering
+`ts` is the hub clock when it sealed the reply. `retry` is the seconds the hub will keep answering
 with the same error without opening MyEntrance (see Backoff). `hub` is the hub app version,
 `update` a newer released version when the hub knows one. Both sides ignore fields they do not
 know.
@@ -170,38 +167,9 @@ brute-force the code.
 
 ## Hub access
 
-The hub's settings (paired devices, purchase) are guarded by the hub owner's account
+The hub's settings (paired devices, account) are guarded by the hub owner's account
 (Firebase Authentication, email and password), checked online each time and trusted for 5
 minutes. A forgotten password is reset by email. There is no other admin secret on the hub.
-
-## License
-
-A license is `base64url(payload) + "." + base64url(Ed25519 signature over payload)`, payload
-`{ "home": base64url(SHA-256(homeId)), "product": "famiro", "state": "paid" | "free", "until": "YYYY-MM-DD", "issued": <ms> }`
-in that field order. `until` is present only for `free`: the last UTC day the license allows
-lock and unlock. A payload without `state` is refused. The client sends it
-with `{ "op": "license", "license": "<token>" }`. The hub checks the signature against the public
-key built into its app (one key per environment), the product, its own home hash and, for a
-free license, that today (UTC) is not after `until`; it stores it, and from then on sets `paid`
-(and `until` for a free one) in every reply. The check runs locally on every lock and unlock, so
-a free license ends after its last day without any call. A license for another home or another
-key, or a free one already past its day, is refused with `bad_license`.
-
-### Getting a license
-
-The hub owner signs in on the hub (Firebase Authentication, email and password) and buys once.
-The hub calls famiro-api with its Firebase ID token:
-
-- `POST /api/checkout { home: <home hash>, platforms: { ios, android, other }, locale: ja | en }`
-  returns a Stripe Checkout URL; the purchase is recorded in Stripe under the account's uid.
-- `POST /api/license { home, session?, move? }` returns `{ license }`: `paid` for the account's
-  purchase, else `free` until the server's free-period end date, else `not_paid`; or `moved`
-  (another hub holds the purchase) or `move_limit` (moved less than 30 days ago). The hub asks at
-  sign-in (with `move`), after a pending checkout, and once a day only while its license is free or
-  missing; a paid license is final until the next sign-in. It drops its license only on
-  `not_paid` or `moved`, never on a failed call.
-
-Stripe holds the purchase and the home hash that holds it.
 
 ## Error codes
 
@@ -212,6 +180,4 @@ Stripe holds the purchase and the home hash that holds it.
 | `not_confirmed` | the door did not reach the target state after one tap; the hub never taps again |
 | `busy` | another command is running, or the last lock action was under 15 seconds ago |
 | `revoked` | the device was removed on the hub |
-| `bad_license` | the license is missing, malformed, for another home or not signed by our key |
-| `not_paid` | lock or unlock on a hub without a license; the door was not touched |
 | `stale` | the command's `ts` is more than 5 seconds from the hub clock; the door was not touched |

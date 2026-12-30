@@ -42,21 +42,20 @@ class FamiroApiTest {
 
     @Test
     fun ownerCallsCarryTheIdToken() = runTest {
-        api.license("id-token", "h", null, move = true)
+        api.revoke("id-token", "h", "c")
         val (path, auth, body) = requests.single()
-        assertEquals("/api/license", path)
+        assertEquals("/api/revoke", path)
         assertEquals("Bearer id-token", auth)
-        assertEquals(Json.parseToJsonElement("""{"home":"h","move":true}"""), body)
+        assertEquals(Json.parseToJsonElement("""{"home":"h","client":"c"}"""), body)
     }
 
     @Test
     fun refusalsCarryTheirCode() = runTest {
         status = 429
-        answer = """{"error":"move_limit","next":5}"""
-        val got = api.license("t", "h", "cs_1", move = false)!!
+        answer = """{"error":"too_many_passes"}"""
+        val got = api.grant("t")!!
         assertEquals(false, got.ok)
-        assertEquals("move_limit", got.error)
-        assertEquals(5L, got.long("next"))
+        assertEquals("too_many_passes", got.error)
     }
 
     @Test

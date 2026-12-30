@@ -23,7 +23,6 @@ class VectorsTest {
     private val aad = "famiro/1|$homeId|$clientId|c2h"
     private val code = "ABCDE12345"
     private val offer = PairingOffer(homeId, hub.publicKey, secret, B64.encode(ByteArray(16) { 0x66 }))
-    private val licenseSeed = ByteArray(32) { 0x01 }
 
     private fun deterministic(): Map<String, String> = mapOf(
         "clientPrivate" to B64.encode(client.privateKey),
@@ -45,14 +44,12 @@ class VectorsTest {
         "offerUri" to offer.toUri(),
         "code" to code,
         "codeMailboxId" to PairingCode.mailboxId(code),
-        "homeHash" to License.homeHash(homeId),
-        "licenseSeed" to B64.encode(licenseSeed),
-        "license" to License.sign(LicenseClaims("A".repeat(43), License.PRODUCT, LicenseState.FREE, "2027-06-30", 1_763_870_000_000L), licenseSeed),
+        "homeHash" to Crypto.homeHash(homeId),
     )
 
     private fun sealedByHub(): Map<String, String> {
         val channel = Channel.forHub(hub, homeId, client.publicKey)
-        val reply = Reply(42, ResultCode.OK, DoorState.LOCKED, null, 1_763_870_003_000L, paid = true, hub = "0.2.0")
+        val reply = Reply(42, ResultCode.OK, DoorState.LOCKED, null, 1_763_870_003_000L, hub = "0.2.0")
         return mapOf(
             "codeOffer" to PairingCode.seal(offer, code),
             "reply" to WireJson.encodeToString(Envelope.serializer(), channel.seal(Direction.H2C, WireJson.encodeToString(Reply.serializer(), reply).toByteArray())),

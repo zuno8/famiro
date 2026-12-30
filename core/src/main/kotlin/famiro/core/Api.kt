@@ -5,11 +5,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -21,26 +19,10 @@ class ApiAnswer(val status: Int, val body: JsonObject) {
     val error: String? get() = body["error"]?.jsonPrimitive?.content
 
     fun string(key: String): String? = body[key]?.jsonPrimitive?.content
-
-    fun long(key: String): Long? = body[key]?.jsonPrimitive?.longOrNull
 }
 
-/** famiro-api, the server that issues licenses and every relay sign-in. Null means the server could not be reached. */
+/** famiro-api, the server that issues every relay sign-in. Null means the server could not be reached. */
 class FamiroApi(private val base: String) {
-    suspend fun checkout(token: String, home: String, platforms: Map<String, Int>, locale: String): ApiAnswer? =
-        post("/checkout", token, buildJsonObject {
-            put("home", home)
-            put("platforms", JsonObject(platforms.mapValues { JsonPrimitive(it.value) }))
-            put("locale", locale)
-        })
-
-    suspend fun license(token: String, home: String, session: String?, move: Boolean): ApiAnswer? =
-        post("/license", token, buildJsonObject {
-            put("home", home)
-            put("move", move)
-            session?.let { put("session", it) }
-        })
-
     suspend fun registerHub(token: String, home: String, turnstile: String): ApiAnswer? =
         post("/hub", token, buildJsonObject {
             put("home", home)

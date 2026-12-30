@@ -19,9 +19,7 @@
     "code": "ABCDE12345",
     "codeMailboxId": "TUc3Wa0QPuXHO49QhoN3rA_o",
     "homeHash": "6kdf94HtSCLIFfW0eT_GPpGQaSE8G39L6mn73DSEodQ",
-    "licenseSeed": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
-    "license": "eyJob21lIjoiQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQSIsInByb2R1Y3QiOiJmYW1pcm8iLCJzdGF0ZSI6ImZyZWUiLCJ1bnRpbCI6IjIwMjctMDYtMzAiLCJpc3N1ZWQiOjE3NjM4NzAwMDAwMDB9.TLPwMJ_snTKRmyTH8F1dE28K8ZKWh0LLYvmO-kWLC_h_6QQhype5HXoSCgTkC2bhneuBIHviBMQ_rnDLKtfLBg",
-    "codeOffer": "Rj1VxfGe-Ub__2zw.QRPSCQPs2NRv-rZHkOVQFBBf2AmWG1jxV_IAEqRe41vne25b3QOwWWrhQ9YNeTklhmvGN0es0Ia-EUqqSyWhwCA4P-4cN7h_o_q-GW6ODnjj4igJCymt8Kni6c0MKG3ZV-DvqiufcyWMmq-wCWMbhhNKIYGuVT5FQs3JHOMSt6G1_FMoOoJn-ehkbM3c5PJhDpwJ8klc",
-    "reply": "{\"v\":1,\"home\":\"MzMzMzMzMzMzMzMzMzMzMw\",\"client\":\"0Zvz8IJ4LIe3g_5xNGmK7w\",\"dir\":\"h2c\",\"n\":\"LmpzCbjJ-g7ldKQY\",\"ct\":\"ozmdZusFFFs2moBZ3w7WIF7CivnoHMaZ0oX4z0V1tf5Pq_FBRiJ47hGdC7N5LGmR3KTXcrZbG4KbYV-R5ZIW3mRbXsmbetkzn_VX4QmEqK8EYfjm6W_EUqwsbq_SvJH0D7xeD4xS\"}",
-    "replyPlain": "{\"seq\":42,\"result\":\"ok\",\"state\":\"locked\",\"ts\":1763870003000,\"paid\":true,\"hub\":\"0.2.0\"}"
+    "codeOffer": "uBcBeX_0f9qSOwyZ.G5ssuzUukW697V6JBBgrwRm9PAksLIF2IN5lzG_SeC7fP1531fFTf89BvfESjQqMvMu5H7CpkDcEd7bVfcqNSx5lJ2UFGQMOLF8l9pnLg8cfg0kXO7-7WzJK8mnDsHmL79-Q1p_Wg04-Y2nYV4p_Z7MRoNnZynBuP7JStSlTdrcyHsavMIHJUQjk6Wigbe2ShUXwuF6M",
+    "reply": "{\"v\":1,\"home\":\"MzMzMzMzMzMzMzMzMzMzMw\",\"client\":\"0Zvz8IJ4LIe3g_5xNGmK7w\",\"dir\":\"h2c\",\"n\":\"46nKQ3U0UqAo0jJE\",\"ct\":\"CfgeuKoriLnM-2Ow9lHihrjXiVJKLskIhQGsRI6k_wpSwqXfmdyvxe5oiUql9PTBEVxGMJNqj-6QlTnFC5DbTIFQUcVfWqCjfz-5hlbF_OpC-zShTijIKjM2\"}",
+    "replyPlain": "{\"seq\":42,\"result\":\"ok\",\"state\":\"locked\",\"ts\":1763870003000,\"hub\":\"0.2.0\"}"
 }

@@ -11,8 +11,8 @@ class ClientSession(keys: KeyPair, val homeId: String, hubPublic: ByteArray) {
 
     val replyId: String get() = Mailbox.reply(homeId, clientId)
 
-    fun command(op: Op, seq: Long, nowMs: Long, license: String? = null): String {
-        val plaintext = WireJson.encodeToString(Command.serializer(), Command(op, seq, nowMs, license)).toByteArray()
+    fun command(op: Op, seq: Long, nowMs: Long): String {
+        val plaintext = WireJson.encodeToString(Command.serializer(), Command(op, seq, nowMs)).toByteArray()
         return WireJson.encodeToString(Envelope.serializer(), channel.seal(Direction.C2H, plaintext))
     }
 
