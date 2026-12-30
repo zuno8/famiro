@@ -386,7 +386,12 @@ fun HubHome(
                 }
                 LinkRow(UiR.drawable.ic_person, stringResource(R.string.account_payment), palette.accent, onAccount, detail = email)
             }
-            Spacer(Modifier.height(32.dp))
+            Text(
+                BuildConfig.VERSION_NAME,
+                fontSize = 13.sp,
+                color = palette.muted,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 24.dp),
+            )
         }
     }
 }
