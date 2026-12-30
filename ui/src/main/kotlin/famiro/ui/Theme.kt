@@ -18,8 +18,6 @@ data class Palette(
     val accent: Color,
     val danger: Color,
     val muted: Color,
-    val free: Color,
-    val ending: Color,
 )
 
 private val LightPalette = Palette(
@@ -29,8 +27,6 @@ private val LightPalette = Palette(
     accent = Color(0xFF17A673),
     danger = Color(0xFFD93F45),
     muted = Color(0xFF6B7280),
-    free = Color(0xFF2F6FDB),
-    ending = Color(0xFFD08A00),
 )
 
 private val DarkPalette = Palette(
@@ -40,8 +36,6 @@ private val DarkPalette = Palette(
     accent = Color(0xFF2CC78E),
     danger = Color(0xFFFF6B70),
     muted = Color(0xFF8A93A3),
-    free = Color(0xFF6FA0FF),
-    ending = Color(0xFFF2B33D),
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }

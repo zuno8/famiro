@@ -13,8 +13,8 @@ android {
         applicationId = "app.famiro.hub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.2.0"
     }
 
     buildFeatures {
@@ -49,7 +49,6 @@ android {
             buildConfigField("String", "TURNSTILE_SITE_KEY", relay("staging.turnstileSiteKey"))
             buildConfigField("String", "API_URL", relay("staging.apiUrl"))
             buildConfigField("String", "UPDATE_URL", "\"\"")
-            buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"oWgNCLzIFx03lMK909HBPtSwHTUkl86PP9RJP-KwCeI\"")
         }
         create("prod") {
             dimension = "env"
@@ -60,7 +59,6 @@ android {
             buildConfigField("String", "TURNSTILE_SITE_KEY", relay("prod.turnstileSiteKey"))
             buildConfigField("String", "API_URL", relay("prod.apiUrl"))
             buildConfigField("String", "UPDATE_URL", "\"https://api.github.com/repos/zuno8/famiro/releases/latest\"")
-            buildConfigField("String", "LICENSE_PUBLIC_KEY", "\"sSGBD7j4n9Il6N5W_Wa6OSZLrkeD6PlWhjFHPQllQB8\"")
         }
     }
 

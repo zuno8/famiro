@@ -33,12 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.ui.FamiroDialog
 import famiro.ui.LocalPalette
-import famiro.ui.PillButton
 import famiro.ui.R as UiR
 import famiro.ui.TopBar
 
 class AccountActions(
-    val onBuy: () -> Unit,
     val onChangePassword: () -> Unit,
     val onSignOut: () -> Unit,
     val onDelete: (String) -> Unit,
@@ -46,12 +44,12 @@ class AccountActions(
 )
 
 @Composable
-fun AccountScreen(account: AccountState, activation: Activation, ready: Boolean, busy: Boolean, error: Int?, actions: AccountActions) {
+fun AccountScreen(account: AccountState, busy: Boolean, error: Int?, actions: AccountActions) {
     val palette = LocalPalette.current
     var deleting by remember { mutableStateOf(false) }
     var signingOut by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.account_payment), onBack = actions.onBack)
+        TopBar(stringResource(R.string.account), onBack = actions.onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
             HubCard {
@@ -68,8 +66,6 @@ fun AccountScreen(account: AccountState, activation: Activation, ready: Boolean,
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            PaymentCard(activation, ready, busy, actions.onBuy)
             Spacer(Modifier.height(16.dp))
             HubCard {
                 LinkRow(UiR.drawable.ic_key, stringResource(R.string.change_password), palette.muted, actions.onChangePassword, enabled = !busy)
@@ -107,36 +103,6 @@ fun AccountScreen(account: AccountState, activation: Activation, ready: Boolean,
             },
             onCancel = { deleting = false },
         )
-    }
-}
-
-@Composable
-private fun PaymentCard(activation: Activation, ready: Boolean, busy: Boolean, onBuy: () -> Unit) {
-    val palette = LocalPalette.current
-    val paid = activation.paid
-    HubCard {
-        Row(Modifier.padding(horizontal = 20.dp).height(68.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(if (paid) UiR.drawable.ic_check else UiR.drawable.ic_lock),
-                contentDescription = null,
-                tint = if (paid) palette.locked else palette.muted,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(stringResource(R.string.activation), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                Text(stringResource(if (paid) R.string.active else R.string.price), fontSize = 13.sp, color = palette.muted)
-            }
-        }
-        if (!paid) {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
-                if (!ready) {
-                    Text(stringResource(R.string.buy_advice), fontSize = 13.sp, lineHeight = 18.sp, color = palette.unlocked)
-                    Spacer(Modifier.height(12.dp))
-                }
-                PillButton(stringResource(R.string.buy), palette.accent, enabled = !busy && !activation.busy, onClick = onBuy, modifier = Modifier, compact = true)
-            }
-        }
     }
 }
 

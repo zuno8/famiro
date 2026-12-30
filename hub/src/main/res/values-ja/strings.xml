@@ -16,7 +16,6 @@
     <string name="remove">解除</string>
     <string name="add">追加</string>
     <string name="cancel">キャンセル</string>
-    <string name="free_until">%1$s まで無料</string>
     <string name="save">保存</string>
     <string name="continue_">次へ</string>
     <string name="name">名前</string>
@@ -46,13 +45,9 @@
     <string name="device_used">最終使用 %1$s</string>
     <string name="device_unused">未使用</string>
     <string name="add_blocked">先に「状態」の項目を解決してください</string>
-    <string name="activation">施錠・解錠</string>
-    <string name="active">このハブで有効</string>
     <string name="email">メールアドレス</string>
     <string name="create_account">アカウント作成</string>
     <string name="sign_in">ログイン</string>
-    <string name="price">¥3,000（買い切り・回数無制限）</string>
-    <string name="buy">購入する</string>
     <string name="sign_out">ログアウト</string>
     <string name="delete_account">アカウントを削除</string>
     <string name="delete_account_confirm">アカウントを削除しますか？</string>
@@ -64,8 +59,6 @@
     <string name="account_too_many">試行回数が多すぎます。しばらくしてからお試しください。</string>
     <string name="account_network">接続できません</string>
     <string name="account_other">問題が発生しました。もう一度お試しください。</string>
-    <string name="activation_failed">ライセンスサーバーに接続できませんでした。もう一度お試しください。</string>
-    <string name="move_limit">この購入は最近別のハブに移動しました。しばらくしてからお試しいただくか、サポートにご連絡ください。</string>
     <string name="reset_sent">パスワード再設定のメールを送りました</string>
     <string name="confirm_title">メールアドレスの確認</string>
     <string name="confirm_sent">再送しました</string>
@@ -75,10 +68,8 @@
     <string name="confirm_sent_to">確認用のリンクを送りました</string>
     <string name="confirm_open">リンクを開いてから、戻ってきてください。</string>
     <string name="confirm_sign_out">ログアウトしますか？</string>
-    <string name="account_payment">アカウントと支払い</string>
-    <string name="paid_hint">有料アカウントで使えます</string>
+    <string name="account">アカウント</string>
     <string name="relay_needs_accessibility">ユーザー補助が必要です</string>
-    <string name="buy_advice">お支払いの前に、ステータスの項目をすべて解決し、施錠・解錠が問題なく動くことを確認することをおすすめします。</string>
     <string name="terms">利用規約</string>
     <string name="privacy">プライバシーポリシー</string>
     <string name="agree_terms">%1$s と %2$s に同意します</string>

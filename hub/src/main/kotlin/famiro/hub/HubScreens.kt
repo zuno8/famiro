@@ -71,9 +71,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import famiro.core.DoorState
-import famiro.core.FreePeriod
-import java.time.LocalDate
-import java.time.ZoneOffset
 import famiro.core.ErrorCode
 import famiro.core.PairedClient
 import famiro.ui.FamiroDialog
@@ -333,8 +330,6 @@ fun HubHome(
     onAccessibility: () -> Unit,
     onBattery: () -> Unit,
     onScreenLock: () -> Unit,
-    paid: Boolean,
-    until: String?,
     update: String?,
     onUpdate: () -> Unit,
 ) {
@@ -362,21 +357,6 @@ fun HubHome(
                     checks.relay,
                     null,
                 )
-                RowDivider()
-                val free = until?.takeIf { paid }
-                StatusRow(
-                    R.string.activation,
-                    when {
-                        free != null -> stringResource(R.string.free_until, FreePeriod.display(free))
-                        paid -> stringResource(R.string.active)
-                        else -> stringResource(R.string.paid_hint)
-                    },
-                    paid,
-                    null,
-                    optional = true,
-                    hintColor = free?.let { if (FreePeriod.endingSoon(it, LocalDate.now(ZoneOffset.UTC))) palette.ending else palette.free },
-                )
-
             }
             Spacer(Modifier.height(16.dp))
             HubCard {
@@ -384,7 +364,7 @@ fun HubHome(
                     LinkRow(UiR.drawable.ic_refresh, stringResource(R.string.update_to, update), palette.accent, onUpdate)
                     RowDivider()
                 }
-                LinkRow(UiR.drawable.ic_person, stringResource(R.string.account_payment), palette.accent, onAccount, detail = email)
+                LinkRow(UiR.drawable.ic_person, stringResource(R.string.account), palette.accent, onAccount, detail = email)
             }
             Text(
                 BuildConfig.VERSION_NAME,
@@ -450,7 +430,7 @@ internal fun RowDivider() {
 }
 
 @Composable
-private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)?, optional: Boolean = false, hintColor: Color? = null) {
+private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)?) {
     val palette = LocalPalette.current
     val actionable = !ok && onFix != null
     Row(
@@ -463,24 +443,16 @@ private fun StatusRow(label: Int, hint: String, ok: Boolean, onFix: (() -> Unit)
     ) {
         Icon(
             painter = painterResource(
-                when {
-                    ok -> UiR.drawable.ic_check
-                    optional -> UiR.drawable.ic_lock
-                    else -> UiR.drawable.ic_alert
-                },
+                if (ok) UiR.drawable.ic_check else UiR.drawable.ic_alert,
             ),
             contentDescription = null,
-            tint = when {
-                ok -> palette.locked
-                optional -> palette.muted
-                else -> palette.unlocked
-            },
+            tint = if (ok) palette.locked else palette.unlocked,
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(label), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Text(hint, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = hintColor ?: palette.muted)
+            Text(hint, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = palette.muted)
         }
         if (actionable) {
             Spacer(Modifier.width(6.dp))

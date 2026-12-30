@@ -6,7 +6,6 @@ import famiro.core.Allowlist
 import famiro.core.B64
 import famiro.core.Crypto
 import famiro.core.KeyPair
-import famiro.core.LicenseStore
 import famiro.core.PairedClient
 import famiro.core.Pairing
 import famiro.core.Platform
@@ -14,7 +13,7 @@ import famiro.core.SeqStore
 import org.json.JSONArray
 import org.json.JSONObject
 
-class HubStore(context: Context, account: String) : SeqStore, Allowlist, LicenseStore {
+class HubStore(context: Context, account: String) : SeqStore, Allowlist {
     private val prefs = adopt(context, account)
 
     val keyPair: KeyPair by lazy {
@@ -68,28 +67,10 @@ class HubStore(context: Context, account: String) : SeqStore, Allowlist, License
         prefs.edit().putLong(seqKey(clientId), seq).commit()
     }
 
-    override var license: String?
-        get() = prefs.getString(KEY_LICENSE, null)
-        set(value) {
-            prefs.edit().putString(KEY_LICENSE, value).commit()
-        }
-
-    var checkoutSession: String?
-        get() = prefs.getString(KEY_CHECKOUT, null)
-        set(value) {
-            prefs.edit().putString(KEY_CHECKOUT, value).commit()
-        }
-
     var registered: Boolean
         get() = prefs.getBoolean(KEY_REGISTERED, false)
         set(value) {
             prefs.edit().putBoolean(KEY_REGISTERED, value).commit()
-        }
-
-    var checkoutStartedAt: Long
-        get() = prefs.getLong(KEY_CHECKOUT_AT, 0)
-        set(value) {
-            prefs.edit().putLong(KEY_CHECKOUT_AT, value).commit()
         }
 
     @Synchronized
@@ -164,9 +145,6 @@ class HubStore(context: Context, account: String) : SeqStore, Allowlist, License
         private const val KEY_CLIENTS = "clients"
         private const val KEY_REVOKED = "revoked"
         private const val REVOKED_MAX = 20
-        private const val KEY_LICENSE = "license"
-        private const val KEY_CHECKOUT = "checkout.session"
-        private const val KEY_CHECKOUT_AT = "checkout.startedAt"
         private const val KEY_REGISTERED = "relay.registered"
     }
 }

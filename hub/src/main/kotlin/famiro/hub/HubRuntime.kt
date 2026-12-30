@@ -4,16 +4,14 @@ import android.content.Context
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import famiro.core.B64
 import famiro.core.CommandHandler
 import famiro.core.Door
 import famiro.core.Envelope
 import famiro.core.FamiroApi
-import famiro.core.Licensing
 import famiro.core.Outcome
 import famiro.core.PairedClient
 import famiro.core.PairingCode
-import famiro.core.License
+import famiro.core.Crypto
 import famiro.core.Pairing
 import famiro.core.PairingCandidate
 import famiro.core.PairingRequest
@@ -44,16 +42,13 @@ class HubRuntime(
     val store = HubStore(context, accountId)
     private val clock = System::currentTimeMillis
     private val window = PairingWindow(store.keyPair, store.homeId, clock)
-    private val licensing = Licensing(B64.decode(BuildConfig.LICENSE_PUBLIC_KEY), store.homeId, store, clock)
     val account = Account.of(context)
     private val api = FamiroApi(BuildConfig.API_URL)
-    private val homeHash = License.homeHash(store.homeId)
-    val activator = Activator(account, api, licensing, store, homeHash)
+    private val homeHash = Crypto.homeHash(store.homeId)
     val updates = Updates(context, BuildConfig.UPDATE_URL)
     private val handler = CommandHandler(
         store.keyPair, store.homeId, store, ReplayGuard(store), door, clock, onOutcome, store::revokedKey,
         onAdmitted = store::markUsed,
-        licensing = licensing,
         version = BuildConfig.VERSION_NAME,
         update = { updates.available.value?.version },
     )
@@ -79,13 +74,6 @@ class HubRuntime(
         scope.launch {
             while (true) {
                 updates.check()
-                if (account.state.value.verified && activator.dailyCheck) {
-                    try {
-                        activator.sync(move = false)
-                    } catch (e: AccountException) {
-                        Log.w(TAG, "daily license check failed", e)
-                    }
-                }
                 delay(DAILY_MS)
             }
         }

@@ -59,6 +59,9 @@ object Crypto {
 
     fun randomBytes(size: Int): ByteArray = ByteArray(size).also(random::nextBytes)
 
+    /** base64url(SHA-256(homeId)), the hub's identity on famiro-api. */
+    fun homeHash(homeId: String): String = B64.encode(MessageDigest.getInstance("SHA-256").digest(homeId.toByteArray()))
+
     fun sessionKeys(privateKey: ByteArray, peerPublic: ByteArray, homeId: ByteArray): SessionKeys {
         val shared = sharedSecret(privateKey, peerPublic)
         return SessionKeys(
