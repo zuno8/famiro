@@ -2,7 +2,7 @@
 
 Last updated: December 30, 2026
 
-These terms cover the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Sugu Labs ("we"). By using famiro, you agree to these terms.
+These terms cover the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Zuno8 ("we"). By using famiro, you agree to these terms.
 
 ## 1. What famiro does
 
@@ -70,7 +70,7 @@ Where required by applicable law, we will obtain your consent to changes or noti
 
 ## 11. Law and court
 
-These terms are governed by the laws of Japan. The district court having jurisdiction over Sugu Labs' principal place of business shall be the exclusive court of first instance for disputes relating to famiro, except where otherwise required by applicable law.
+These terms are governed by the laws of Japan. The district court having jurisdiction over Zuno8' principal place of business shall be the exclusive court of first instance for disputes relating to famiro, except where otherwise required by applicable law.
 
 ## 12. Contact
 

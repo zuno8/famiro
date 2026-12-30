@@ -2,7 +2,7 @@
 
 Last updated: December 30, 2026
 
-This policy explains what the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Sugu Labs ("we"), handle and why.
+This policy explains what the famiro app, the Famiro Hub app and the famiro relay service (together, "famiro"), provided by Zuno8 ("we"), handle and why.
 
 ## 1. Short version
 
@@ -67,5 +67,5 @@ We will post any changes to this policy here with an updated date and announce s
 
 ## 12. Contact
 
-Sugu Labs  
+Zuno8  
 support@zuno8.com
