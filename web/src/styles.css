@@ -9,8 +9,6 @@
   --unknown: #9aa3b2;
   --accent: #17a673;
   --danger: #d93f45;
-  --free: #2f6fdb;
-  --ending: #d08a00;
   color-scheme: light;
 }
 
@@ -26,8 +24,6 @@
     --unknown: #6e7787;
     --accent: #2cc78e;
     --danger: #ff6b70;
-    --free: #6fa0ff;
-    --ending: #f2b33d;
     color-scheme: dark;
   }
 }
@@ -211,28 +207,13 @@ button:disabled {
   color: var(--danger);
 }
 
-.notes {
+.note {
   margin: 12px 0 4px;
   height: 40px;
-  text-align: center;
-}
-
-.note,
-.free {
-  margin: 0;
-  min-height: 20px;
   font-size: 14px;
   line-height: 20px;
+  text-align: center;
   color: var(--muted);
-}
-
-.free {
-  font-weight: 500;
-  color: var(--free);
-}
-
-.free.ending {
-  color: var(--ending);
 }
 
 .phrase {

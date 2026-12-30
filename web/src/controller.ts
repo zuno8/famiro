@@ -27,8 +27,6 @@ export interface State {
   busy: boolean;
   problem: Problem | null;
   updatedAt: number | null;
-  paid: boolean;
-  until: string | null;
   update: string | null;
   held: boolean;
   hub: string | null;
@@ -45,8 +43,6 @@ const initial: State = {
   busy: false,
   problem: null,
   updatedAt: null,
-  paid: false,
-  until: null,
   update: null,
   held: false,
   hub: null,
@@ -270,19 +266,16 @@ export class Controller {
   }
 
   private applied(reply: Reply | null): Partial<State> {
-    const refused = reply?.error === ErrorCode.notPaid;
-    const base: Partial<State> = {
+    const door = reply?.state ?? 'unknown';
+    return {
+      door,
+      updatedAt: door === 'unknown' ? null : Date.now(),
       busy: false,
-      problem: reply === null ? 'offline' : reply.error && !refused ? problemOf(reply.error) : null,
-      paid: reply?.paid ?? this.state.paid,
-      until: reply ? (reply.until ?? null) : this.state.until,
+      problem: reply === null ? 'offline' : reply.error ? problemOf(reply.error) : null,
       update: reply ? (reply.update ?? null) : this.state.update,
       hub: reply?.hub ?? this.state.hub,
       lastReply: reply ? Date.now() : this.state.lastReply,
     };
-    if (refused) return base;
-    const door = reply?.state ?? 'unknown';
-    return { ...base, door, updatedAt: door === 'unknown' ? null : Date.now() };
   }
 
   private async forget() {

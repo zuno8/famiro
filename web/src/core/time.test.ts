@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Backoff, freeDisplay, freeEndingSoon, HubClock } from './time';
+import { Backoff, HubClock } from './time';
 import { nextSlotCount, utcDay } from './wire';
-
-const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
 
 describe('HubClock', () => {
   it('stamps in hub time from the last reply', () => {
@@ -24,15 +22,6 @@ describe('Backoff', () => {
     expect(waits).toEqual([30_000, 60_000, 120_000, 240_000, 300_000, 300_000]);
     backoff.reset();
     expect(backoff.remainingMs()).toBe(0);
-  });
-});
-
-describe('free period', () => {
-  it('shows slashes and warns in its last 30 days', () => {
-    expect(freeDisplay('2027-06-30')).toBe('2027/06/30');
-    expect(freeEndingSoon('2027-06-30', at('2027-05-30'))).toBe(false);
-    expect(freeEndingSoon('2027-06-30', at('2027-05-31'))).toBe(true);
-    expect(freeEndingSoon('June', at('2027-05-31'))).toBe(false);
   });
 });
 

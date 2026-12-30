@@ -52,7 +52,7 @@ const reply = (fields: Partial<Reply>, at: number): Reply => ({
 beforeEach(() => {
   seq = 100;
   listeners = new Set();
-  answer = () => ({ state: 'locked', paid: true });
+  answer = () => ({ state: 'locked' });
   store.loadPaired.mockResolvedValue(paired);
   store.nextSeq.mockImplementation(async () => ++seq);
   store.forget.mockResolvedValue(undefined);
@@ -101,25 +101,16 @@ describe('Controller', () => {
   });
 
   it('asks for the status on start and shows the reply', async () => {
-    answer = () => ({ state: 'locked', paid: true, update: '1.3.0' });
+    answer = () => ({ state: 'locked', update: '1.3.0' });
     const controller = await started();
     expect(controller.current).toMatchObject({
       paired: true,
       door: 'locked',
-      paid: true,
       update: '1.3.0',
       problem: null,
     });
     expect(controller.current.updatedAt).not.toBeNull();
     expect(controller.current.busy).toBe(false);
-  });
-
-  it('keeps the shown state when the hub refuses because it is not paid', async () => {
-    const controller = await started();
-    answer = () => ({ result: 'error', error: 'not_paid', state: 'unknown', paid: false });
-    controller.toggle();
-    await settle();
-    expect(controller.current).toMatchObject({ door: 'locked', paid: false, problem: null, busy: false });
   });
 
   it('shows a network problem when the relay fails', async () => {
@@ -138,7 +129,7 @@ describe('Controller', () => {
       ['busy', 'busy'],
       ['app_unavailable', 'app'],
     ]) {
-      answer = () => ({ result: 'error', error, state: 'unknown', paid: true });
+      answer = () => ({ result: 'error', error, state: 'unknown' });
       controller.refresh();
       await settle();
       expect(controller.current).toMatchObject({ door: 'unknown', problem });
@@ -156,11 +147,11 @@ describe('Controller', () => {
 
   it('sends unlock when locked and lock when unlocked', async () => {
     const controller = await started();
-    answer = () => ({ state: 'unlocked', paid: true });
+    answer = () => ({ state: 'unlocked' });
     controller.toggle();
     await settle();
     expect(controller.current.door).toBe('unlocked');
-    answer = () => ({ state: 'locked', paid: true });
+    answer = () => ({ state: 'locked' });
     controller.toggle();
     await settle();
     expect(controller.current.door).toBe('locked');
@@ -192,7 +183,7 @@ describe('Controller', () => {
   });
 
   it('keeps the last reply time and hub version when the hub goes silent', async () => {
-    answer = () => ({ state: 'locked', paid: true, hub: '0.1.1' });
+    answer = () => ({ state: 'locked', hub: '0.1.1' });
     const controller = await started();
     const { lastReply } = controller.current;
     expect(lastReply).not.toBeNull();
@@ -215,7 +206,6 @@ describe('Controller', () => {
       door: 'unknown',
       problem: 'offline',
       updatedAt: null,
-      paid: true,
       busy: false,
     });
   });
@@ -227,7 +217,7 @@ describe('Controller', () => {
       stamps.push(now);
       const fields =
         stamps.length === 1 ? { result: 'error', error: 'stale', ts: now + 60_000 } : { state: 'unlocked' };
-      const text = sealed(reply({ paid: true, ...fields } as Partial<Reply>, seq));
+      const text = sealed(reply(fields as Partial<Reply>, seq));
       queueMicrotask(() => {
         for (const deliver of listeners) deliver(text);
       });
@@ -245,7 +235,7 @@ describe('Controller', () => {
   it('holds lock and unlock for the hub retry', async () => {
     const controller = await started();
     vi.useFakeTimers();
-    answer = () => ({ result: 'error', error: 'not_synced', state: 'unknown', paid: true, retry: 30 });
+    answer = () => ({ result: 'error', error: 'not_synced', state: 'unknown', retry: 30 });
     controller.refresh();
     await vi.advanceTimersByTimeAsync(0);
     expect(controller.current).toMatchObject({ held: true, problem: 'not_synced' });
@@ -270,12 +260,6 @@ describe('Controller', () => {
     controller.refresh();
     await vi.advanceTimersByTimeAsync(0);
     expect(relay.send).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the free end date from the reply', async () => {
-    answer = () => ({ state: 'locked', paid: true, until: '2027-06-30' });
-    const controller = await started();
-    expect(controller.current).toMatchObject({ paid: true, until: '2027-06-30' });
   });
 
   it('rejects a malformed hub code without asking the relay', async () => {

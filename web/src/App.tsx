@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { version } from '../package.json';
 import { Dial, Dialog, Pill, TextButton } from './components';
 import type { Controller, State } from './controller';
-import { freeDisplay, freeEndingSoon } from './core/time';
 import { macSafari, platform } from './device';
 import { format, t } from './i18n';
 import { Icon, type IconName } from './icons';
@@ -59,15 +58,12 @@ function DoorScreen({ state, controller }: { state: State; controller: Controlle
       </button>
       <Pill
         tone={actionTone}
-        disabled={state.busy || state.held || state.door === 'unknown' || !state.paid}
+        disabled={state.busy || state.held || state.door === 'unknown'}
         onClick={controller.toggle}
       >
         {t[action]}
       </Pill>
-      <div class="notes">
-        {state.paid && state.until ? <FreeLine until={state.until} /> : null}
-        <p class="note">{noteOf(state)}</p>
-      </div>
+      <p class="note">{noteOf(state)}</p>
     </section>
   );
 }
@@ -77,14 +73,7 @@ function noteOf(state: State): string {
     const at = new Date(state.lastReply).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     return format(t.lastReply, at);
   }
-  if (!state.paid && state.updatedAt !== null) return t.notActivated;
   return state.update ? t.hubUpdate : '';
-}
-
-function FreeLine({ until }: { until: string }) {
-  return (
-    <p class={freeEndingSoon(until, Date.now()) ? 'free ending' : 'free'}>{format(t.freeUntil, freeDisplay(until))}</p>
-  );
 }
 
 function StatusLine({ state }: { state: State }) {

@@ -17,8 +17,6 @@ export interface Reply {
   state: DoorState;
   error?: string;
   ts: number;
-  paid?: boolean;
-  until?: string;
   hub?: string;
   update?: string;
   retry?: number;
@@ -30,7 +28,6 @@ export const ErrorCode = {
   notConfirmed: 'not_confirmed',
   busy: 'busy',
   revoked: 'revoked',
-  notPaid: 'not_paid',
   stale: 'stale',
 } as const;
 

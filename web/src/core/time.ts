@@ -36,14 +36,3 @@ export class Backoff {
     return Math.max(0, this.untilMs - this.clock());
   }
 }
-
-const WARNING_DAYS = 30;
-
-export const freeDisplay = (until: string): string => until.replaceAll('-', '/');
-
-export function freeEndingSoon(until: string, todayMs: number): boolean {
-  const end = Date.parse(`${until}T00:00:00Z`);
-  if (Number.isNaN(end)) return false;
-  const today = Date.parse(`${new Date(todayMs).toISOString().slice(0, 10)}T00:00:00Z`);
-  return today + WARNING_DAYS * 86_400_000 >= end;
-}
