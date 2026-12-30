@@ -10,13 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zuno8/famiro/api/internal/license"
 	"github.com/zuno8/famiro/api/internal/model"
 )
 
 const homeID = "MzMzMzMzMzMzMzMzMzMzMw"
 
-var homeHash = license.HomeHash(homeID)
+var homeHash = model.HomeHash(homeID)
 
 func vectorClient(t *testing.T) (pub, id string) {
 	t.Helper()
@@ -70,6 +69,29 @@ func TestHub_RegisterNeedsTheBotCheck(t *testing.T) {
 	}
 	if len(w.auth.claims) != 0 {
 		t.Fatalf("claims set: %v", w.auth.claims)
+	}
+}
+
+func TestSignIn_IsRequiredAndChecked(t *testing.T) {
+	w := newWorld(t)
+	w.verifier["unverified"] = model.Account{UID: uid, Email: email}
+	w.verifier["phone"] = model.Account{UID: "phone1", Client: "phone1", Home: homeHash}
+	cases := map[string]int{"": 401, "nope": 401, "unverified": 403, "phone": 401}
+	for token, status := range cases {
+		if got := w.call("/api/hub", token, map[string]any{"home": homeHash, "turnstile": "ok"}); got.status != status {
+			t.Errorf("token %q: answer = %+v, want %d", token, got, status)
+		}
+	}
+	if len(w.auth.claims) != 0 {
+		t.Fatalf("claims set: %v", w.auth.claims)
+	}
+}
+
+func TestHub_RefusesBadBodies(t *testing.T) {
+	for _, body := range []any{map[string]any{}, map[string]any{"home": 1}, map[string]any{"home": "short"}, []int{1}} {
+		if got := newWorld(t).call("/api/hub", ownerTok, body); got.status != 400 || got.body["error"] != "bad_request" {
+			t.Errorf("%v: answer = %+v", body, got)
+		}
 	}
 }
 

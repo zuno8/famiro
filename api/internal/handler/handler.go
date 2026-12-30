@@ -15,19 +15,10 @@ import (
 
 const bodyLimit = 16 << 10
 
-var (
-	homePattern    = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
-	sessionPattern = regexp.MustCompile(`^cs_[A-Za-z0-9_]+$`)
-	locales        = map[string]bool{"ja": true, "en": true}
-)
+var homePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 type Verifier interface {
 	Verify(ctx context.Context, idToken string) (model.Account, error)
-}
-
-type Licenses interface {
-	Checkout(ctx context.Context, acct model.Account, home string, platforms model.Platforms, locale string) (string, string, error)
-	License(ctx context.Context, acct model.Account, home, session string, move bool) (string, error)
 }
 
 type Relay interface {
@@ -41,7 +32,6 @@ type Relay interface {
 
 type api struct {
 	verifier Verifier
-	licenses Licenses
 	relay    Relay
 }
 
@@ -49,13 +39,9 @@ type signedIn func(w http.ResponseWriter, r *http.Request, acct model.Account) e
 
 type open func(w http.ResponseWriter, r *http.Request) error
 
-func New(verifier Verifier, licenses Licenses, relay Relay) http.Handler {
-	a := &api{verifier: verifier, licenses: licenses, relay: relay}
+func New(verifier Verifier, relay Relay) http.Handler {
+	a := &api{verifier: verifier, relay: relay}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/done", page(done))
-	mux.HandleFunc("GET /api/cancel", page(cancelled))
-	mux.Handle("POST /api/checkout", a.signedIn(a.checkout))
-	mux.Handle("POST /api/license", a.signedIn(a.license))
 	mux.Handle("POST /api/hub", a.signedIn(a.hub))
 	mux.Handle("POST /api/grant", a.signedIn(a.grant))
 	mux.Handle("POST /api/offer/publish", a.signedIn(a.publish))
@@ -66,71 +52,6 @@ func New(verifier Verifier, licenses Licenses, relay Relay) http.Handler {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 	})
 	return recovered(mux)
-}
-
-func (a *api) checkout(w http.ResponseWriter, r *http.Request, acct model.Account) error {
-	var body struct {
-		Home      string `json:"home"`
-		Platforms *struct {
-			IOS     *int `json:"ios"`
-			Android *int `json:"android"`
-			Other   *int `json:"other"`
-		} `json:"platforms"`
-		Locale *string `json:"locale"`
-	}
-	if err := decode(r, &body); err != nil {
-		return err
-	}
-	if !homePattern.MatchString(body.Home) || body.Platforms == nil {
-		return model.ErrBadRequest
-	}
-	counts := []*int{body.Platforms.IOS, body.Platforms.Android, body.Platforms.Other}
-	for _, c := range counts {
-		if c == nil || *c < 0 {
-			return model.ErrBadRequest
-		}
-	}
-	locale := "auto"
-	if body.Locale != nil {
-		if !locales[*body.Locale] {
-			return model.ErrBadRequest
-		}
-		locale = *body.Locale
-	}
-	platforms := model.Platforms{IOS: *body.Platforms.IOS, Android: *body.Platforms.Android, Other: *body.Platforms.Other}
-	url, session, err := a.licenses.Checkout(r.Context(), acct, body.Home, platforms, locale)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"url": url, "session": session})
-	return nil
-}
-
-func (a *api) license(w http.ResponseWriter, r *http.Request, acct model.Account) error {
-	var body struct {
-		Home    string  `json:"home"`
-		Session *string `json:"session"`
-		Move    any     `json:"move"`
-	}
-	if err := decode(r, &body); err != nil {
-		return err
-	}
-	session := ""
-	if body.Session != nil {
-		if !sessionPattern.MatchString(*body.Session) {
-			return model.ErrBadRequest
-		}
-		session = *body.Session
-	}
-	if !homePattern.MatchString(body.Home) {
-		return model.ErrBadRequest
-	}
-	token, err := a.licenses.License(r.Context(), acct, body.Home, session, body.Move == true)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"license": token})
-	return nil
 }
 
 func (a *api) hub(w http.ResponseWriter, r *http.Request, acct model.Account) error {
@@ -249,11 +170,7 @@ func (a *api) open(next open) http.Handler {
 		var refusal *model.Error
 		switch {
 		case errors.As(err, &refusal):
-			body := map[string]any{"error": refusal.Code}
-			for k, v := range refusal.Extra {
-				body[k] = v
-			}
-			writeJSON(w, refusal.Status, body)
+			writeJSON(w, refusal.Status, map[string]string{"error": refusal.Code})
 		case errors.Is(err, model.ErrUpstream):
 			slog.ErrorContext(r.Context(), "upstream failed", "path", r.URL.Path, "error", err)
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "upstream"})

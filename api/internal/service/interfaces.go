@@ -4,19 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/zuno8/famiro/api/internal/license"
 	"github.com/zuno8/famiro/api/internal/model"
 )
-
-type Payments interface {
-	Purchases(ctx context.Context, uid, session string) ([]model.Purchase, error)
-	SetMetadata(ctx context.Context, id string, metadata map[string]string) error
-	Checkout(ctx context.Context, r model.CheckoutRequest) (url, session string, err error)
-}
-
-type Signer interface {
-	Sign(home string, state license.State, until string, issued int64) (string, error)
-}
 
 // Store holds what famiro-api keeps: registered hubs and their phones, one-time pairing passes, typed-code offers,
 // the pairing slot it writes for a phone, and the pairing stats.

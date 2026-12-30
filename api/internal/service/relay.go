@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/zuno8/famiro/api/internal/license"
 	"github.com/zuno8/famiro/api/internal/model"
 )
 
@@ -102,7 +101,7 @@ func (s *Relay) Pair(ctx context.Context, r PairRequest) (string, error) {
 	if err != nil {
 		return "", model.ErrBadRequest
 	}
-	hash := license.HomeHash(r.HomeID)
+	hash := model.HomeHash(r.HomeID)
 	now := s.now()
 	home, err := s.store.Redeem(ctx, digest(r.Pass), now)
 	if err != nil {
@@ -155,7 +154,7 @@ func (s *Relay) Revoke(ctx context.Context, acct model.Account, homeID, client s
 	if _, err := s.hubOwner(ctx, acct); err != nil {
 		return err
 	}
-	if license.HomeHash(homeID) != acct.Home {
+	if model.HomeHash(homeID) != acct.Home {
 		return model.ErrNoHub
 	}
 	updated, err := s.store.RemoveClient(ctx, acct.Home, client)
@@ -186,6 +185,16 @@ func (s *Relay) hubOwner(ctx context.Context, acct model.Account) (*model.Home, 
 		return nil, model.ErrNoHub
 	}
 	return home, nil
+}
+
+func owner(acct model.Account) error {
+	if acct.Client != "" {
+		return model.ErrUnauthorized
+	}
+	if !acct.Verified || acct.Email == "" {
+		return model.ErrEmailNotVerified
+	}
+	return nil
 }
 
 func (s *Relay) human(ctx context.Context, token, remoteIP string) error {

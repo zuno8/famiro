@@ -3,27 +3,22 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/zuno8/famiro/api/internal/license"
 	"github.com/zuno8/famiro/api/internal/model"
 	"github.com/zuno8/famiro/api/internal/service"
 )
 
 const (
-	uid       = "user1"
-	email     = "user1@example.com"
-	ownerTok  = "owner"
-	home      = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	otherHome = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+	uid      = "user1"
+	email    = "user1@example.com"
+	ownerTok = "owner"
 )
 
 var now = time.UnixMilli(1763870000000).UTC()
@@ -36,74 +31,6 @@ func (f fakeVerifier) Verify(_ context.Context, token string) (model.Account, er
 		return model.Account{}, errors.New("bad token")
 	}
 	return acct, nil
-}
-
-type intent struct {
-	id       string
-	uid      string
-	metadata map[string]string
-	refunded bool
-}
-
-type fakePayments struct {
-	intents   []*intent
-	sessions  map[string]*intent
-	checkouts []model.CheckoutRequest
-	updates   []map[string]string
-	searches  int
-	failing   bool
-}
-
-func (f *fakePayments) paid(metadata map[string]string, refunded bool) *intent {
-	i := &intent{id: "pi_" + string(rune('1'+len(f.intents))), uid: uid, metadata: metadata, refunded: refunded}
-	f.intents = append(f.intents, i)
-	return i
-}
-
-func (f *fakePayments) Purchases(_ context.Context, uid, session string) ([]model.Purchase, error) {
-	if f.failing {
-		return nil, model.ErrUpstream
-	}
-	var found []*intent
-	if session != "" {
-		if i := f.sessions[session]; i != nil {
-			found = append(found, i)
-		}
-	} else {
-		f.searches++
-		for _, i := range f.intents {
-			if i.uid == uid {
-				found = append(found, i)
-			}
-		}
-	}
-	var out []model.Purchase
-	for _, i := range found {
-		if !i.refunded {
-			out = append(out, model.Purchase{ID: i.id, Metadata: i.metadata})
-		}
-	}
-	return out, nil
-}
-
-func (f *fakePayments) SetMetadata(_ context.Context, id string, metadata map[string]string) error {
-	f.updates = append(f.updates, metadata)
-	for _, i := range f.intents {
-		if i.id == id {
-			for k, v := range metadata {
-				i.metadata[k] = v
-			}
-		}
-	}
-	return nil
-}
-
-func (f *fakePayments) Checkout(_ context.Context, r model.CheckoutRequest) (string, string, error) {
-	if f.failing {
-		return "", "", model.ErrUpstream
-	}
-	f.checkouts = append(f.checkouts, r)
-	return "https://pay/cs_new", "cs_new", nil
 }
 
 type fakeStore struct {
@@ -237,21 +164,18 @@ func (f *fakeBots) Verify(_ context.Context, token, _ string) (bool, error) {
 }
 
 type world struct {
-	t         *testing.T
-	verifier  fakeVerifier
-	payments  *fakePayments
-	store     *fakeStore
-	auth      *fakeAuth
-	bots      *fakeBots
-	freeUntil string
-	at        time.Time
+	t        *testing.T
+	verifier fakeVerifier
+	store    *fakeStore
+	auth     *fakeAuth
+	bots     *fakeBots
+	at       time.Time
 }
 
 func newWorld(t *testing.T) *world {
 	return &world{
 		t:        t,
 		verifier: fakeVerifier{ownerTok: {UID: uid, Email: email, Verified: true}},
-		payments: &fakePayments{sessions: map[string]*intent{}},
 		store:    newStore(),
 		auth:     &fakeAuth{claims: map[string]map[string]any{}, tokens: map[string]map[string]any{}},
 		bots:     &fakeBots{human: true},
@@ -259,17 +183,10 @@ func newWorld(t *testing.T) *world {
 	}
 }
 
-var seed = base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32))
-
 func (w *world) handler() http.Handler {
-	signer, err := license.NewSigner(seed)
-	if err != nil {
-		w.t.Fatal(err)
-	}
 	clock := func() time.Time { return w.at }
-	licenses := service.NewLicenses(w.payments, signer, "price_123", "https://famiro.example/api", w.freeUntil, clock)
 	relay := service.NewRelay(w.store, w.auth, w.bots, clock)
-	return New(w.verifier, licenses, relay)
+	return New(w.verifier, relay)
 }
 
 type answer struct {
@@ -290,22 +207,8 @@ func (w *world) call(path, token string, body any) answer {
 	rec := httptest.NewRecorder()
 	w.handler().ServeHTTP(rec, req)
 	var out map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil && !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		w.t.Fatalf("%s: decode %q: %v", path, rec.Body.String(), err)
 	}
 	return answer{status: rec.Code, body: out}
-}
-
-func payload(t *testing.T, token any) map[string]any {
-	t.Helper()
-	part, _, _ := strings.Cut(token.(string), ".")
-	raw, err := base64.RawURLEncoding.DecodeString(part)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out map[string]any
-	if err := json.Unmarshal(raw, &out); err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
