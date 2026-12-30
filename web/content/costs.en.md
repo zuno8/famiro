@@ -11,7 +11,7 @@ We sell no hardware. You need:
 - A spare Android device (phone or tablet) with Android 8 or later that can run MyEntrance.
 - A LIXIL FamiLock registered in MyEntrance. MyEntrance is LIXIL's app, under LIXIL's own terms.
 - Power and Wi-Fi for the hub device, all day.
-- A phone or computer for Famiro: iPhone, iPad or Mac with Safari, Android with Google Play, or another computer with Chrome or Edge.
+- A phone or computer for Famiro: iPhone, iPad or Mac with Safari, or Android or another computer with Chrome or Edge.
 
 ## Running it yourself
 

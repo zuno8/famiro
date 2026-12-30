@@ -28,10 +28,7 @@ Famiro shows whether your LIXIL FamiLock is locked, and locks or unlocks it, fro
 
 - iPhone and iPad: open [famiro.zuno8.com](/) in Safari, tap Share → View More → Add to Home Screen, then open Famiro from the Home Screen.
 - Mac: open it in Safari and choose File → Add to Dock.
-- Android: install Famiro from Google Play.
-- Other computers: open it in Chrome or Edge and tap Install.
-
-**TODO (Khai):** Google Play link for the Android client.
+- Android and other computers: open it in Chrome or Edge and tap Install.
 
 Pairing works only in the installed app, not in a browser tab.
 
